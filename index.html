@@ -357,6 +357,14 @@ class FireStore {
     } else if (me.intent === 'create') throw new Error('EXISTE');
     delete me.intent; ls.set('lb_me', me);
     await fs.setDoc(fs.doc(this.db, 'groups', this.g, 'members', this.voter), { name: me.name, at: Date.now() }, { merge: true });
+    // Al unirse, cada uno aparece en las listas (salvo que ya exista alguien con su nombre o el máster lo quitara)
+    try {
+      const ps = await fs.getDocs(fs.collection(this.db, 'groups', this.g, 'people'));
+      const nm = me.name.trim().toLowerCase();
+      const exists = ps.docs.some(d => d.id === this.voter || d.data().uid === this.voter ||
+        (!d.data().removed && (d.data().name || '').trim().toLowerCase() === nm));
+      if (!exists) await fs.setDoc(fs.doc(this.db, 'groups', this.g, 'people', this.voter), { name: me.name, at: Date.now(), uid: this.voter });
+    } catch (e) { console.warn('No se pudo añadir a la lista', e); }
     const ready = new Set(), need = ['people', 'events', 'questions', 'votes', 'days', 'members', 'settings'];
     let first = true; // no pintar hasta tener todas las colecciones la primera vez
     const fire = k => { if (!ready.has(k)) { ready.add(k); if (ready.size === need.length) { first = false; cb(); } } else if (!first) cb(); };
@@ -540,6 +548,7 @@ function render() {
   else { $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ; }
   updateBadge();
   if ($('#dlgHist').open && openHist) showHist(openHist);
+  if ($('#dlgSettings').open) { renderPeopleList(); renderMemberList(); }
 }
 
 /* ======================= historial ======================= */
@@ -729,7 +738,7 @@ function setupNotifUI() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     btn.disabled = true;
     info.textContent = isIOS() && !isStandalone()
-      ? 'En iPhone: abre esta web en Safari → Compartir → «Añadir a pantalla de inicio», y abre la app desde ese icono.'
+      ? 'En iPhone: abre esta web en Safari (no en Chrome) → botón Compartir → «Añadir a pantalla de inicio», y abre BLACK LIST desde ese icono. Necesita iOS 16.4 o posterior.'
       : 'Este navegador no admite notificaciones push.';
     return;
   }
