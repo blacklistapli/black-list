@@ -1,7 +1,7 @@
 // Notificaciones de BLACK LIST. Lo ejecuta .github/workflows/daily-push.yml
-//   morning  → 10:00 Madrid: preguntas nuevas (a todos)
+//   morning  → 10:00 Madrid: aviso de preguntas (solo a quien aún no ha votado; abren a las 8:00)
 //   reminder → 19:55 Madrid: recordatorio (solo a quien le falte alguna pregunta)
-//   results  → cada 15 min entre 10:00 y 20:40: si en un grupo ya han votado todos
+//   results  → cada 15 min entre 8:00 y 20:40: si en un grupo ya han votado todos
 //              (o son las 20:00 o más tarde), avisa una sola vez de que están los resultados
 // GitHub programa en UTC: cada aviso se lanza en la hora UTC de invierno y en la de verano,
 // y el script decide con la hora real de Madrid. Lanzado a mano (FORCE=1) envía sin mirar la hora.
@@ -34,7 +34,7 @@ if (!FORCE && TIMED[mode]) {
   if (wait > 0) { console.log(`Esperando ${wait} s hasta la hora exacta…`); await new Promise(r => setTimeout(r, wait * 1000)); }
   now = madrid();
 }
-if (!FORCE && mode === 'results' && (now.secs < H(10) || now.secs >= H(20) + 40 * 60)) {
+if (!FORCE && mode === 'results' && (now.secs < H(8) || now.secs >= H(20) + 40 * 60)) {
   console.log(`results: no toca (${now.label} Madrid).`); process.exit(0);
 }
 const date = now.date;
@@ -78,9 +78,18 @@ async function send(s, payload, ttl) {
 }
 
 if (mode === 'morning') {
-  if (await claim('morning')) await Promise.all(subs.map(s => send(s,
-    { title: 'BLACK LIST', body: '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?', url: './#galderak' }, 60 * 60 * 8)));
-  else console.log('El aviso de la mañana ya se envió hoy.');
+  // Las preguntas abren a las 8:00; a las 10:00 solo se avisa a quien aún no ha votado las 3
+  if (await claim('morning')) {
+    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await votesByVoter(g)])));
+    await Promise.all(subs.map(s => {
+      const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
+      if (!left) { skipped++; return; }
+      return send(s, { title: 'BLACK LIST',
+        body: left === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
+          : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar hoy.`,
+        url: './#galderak' }, 60 * 60 * 8);
+    }));
+  } else console.log('El aviso de la mañana ya se envió hoy.');
 }
 
 if (mode === 'reminder') {

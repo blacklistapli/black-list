@@ -247,7 +247,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&l
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const dkey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 // Todo el grupo funciona en hora peninsular española, sea cual sea la zona del móvil.
-const TZ = 'Europe/Madrid', OPEN_H = 10, CLOSE_H = 20;
+const TZ = 'Europe/Madrid', OPEN_H = 8, CLOSE_H = 20;
 function madridNow() {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
   const g = t => parts.find(p => p.type === t).value;
@@ -255,7 +255,7 @@ function madridNow() {
 }
 const today = () => madridNow().date;
 const prevDay = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
-// 'antes' (<10:00), 'abierta' (10:00-19:59), 'cerrada' (>=20:00, resultados publicados)
+// 'antes' (<8:00), 'abierta' (8:00-19:59), 'cerrada' (>=20:00, resultados publicados)
 const hourPhase = () => { const h = madridNow().h; return h < OPEN_H ? 'antes' : h < CLOSE_H ? 'abierta' : 'cerrada'; };
 // Usuarios (dispositivos) del grupo que deben votar, y quién ha votado ya las 3 preguntas
 // Reinicios del máster: lo anterior a la marca de tiempo deja de contar (los datos no se borran de la base de datos)
