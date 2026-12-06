@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: "45 7,8 * * *"
     - cron: "40 17,18 * * *"
-    - cron: "*/15 8-19 * * *"
+    - cron: "*/15 6-19 * * *"
   workflow_dispatch:
     inputs:
       mode:
