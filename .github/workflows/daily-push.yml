@@ -1,0 +1,31 @@
+name: Notificaciones BLACK LIST
+
+on:
+  schedule:
+    - cron: "45 7,8 * * *"
+    - cron: "40 17,18 * * *"
+    - cron: "*/15 8-19 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "morning, reminder o results"
+        default: morning
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-audit --no-fund firebase-admin@12 web-push@3
+      - run: node send-push.mjs
+        env:
+          MODE: ${{ github.event.schedule == '45 7,8 * * *' && 'morning' || github.event.schedule == '40 17,18 * * *' && 'reminder' || github.event.schedule && 'results' || github.event.inputs.mode }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_CONTACT: ${{ secrets.VAPID_CONTACT }}
