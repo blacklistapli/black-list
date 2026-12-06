@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BLACK LIST">
+<title>BLACK LIST</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{
+  --bg:#111214;--card:#1b1d21;--card2:#24272c;--line:#2e3238;--txt:#eceef1;--mut:#9aa1ab;
+  --berdea:#2fbf71;--horia:#f2c230;--beltza:#000;--beltzaTxt:#e8e8e8;--accent:#e9e9e9;--danger:#ff5d5d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+.top{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:22px;letter-spacing:.06em;font-weight:900}
+h1{display:flex;align-items:center;gap:10px}.logo{width:38px;height:38px;flex:none}.wm{font-size:24px;letter-spacing:.02em;font-weight:900}.wm b{font-weight:900;margin-left:6px;background:var(--txt);color:#111;padding:0 6px;border-radius:5px}
+.iconbtn{background:none;border:0;color:var(--txt);font-size:22px;padding:8px;cursor:pointer}
+.tabs{display:flex;gap:6px;margin:10px 0 0;border-bottom:1px solid var(--line)}
+.tab{flex:1;background:none;border:0;color:var(--mut);padding:10px 4px;font-weight:700;font-size:15px;border-bottom:3px solid transparent;cursor:pointer}
+.tab.on{color:var(--txt);border-color:var(--txt)}
+.tab .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:12px;margin-left:4px}
+main{padding:12px 16px}
+.mode{font-size:12px;color:var(--mut);text-align:center;margin:4px 0 0}
+section.list{margin:0 0 18px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.lhead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-weight:800;letter-spacing:.03em}
+.lhead small{font-weight:600;opacity:.8}
+.l-berdea .lhead{background:var(--berdea);color:#06210f}
+.l-horia .lhead{background:var(--horia);color:#2b2100}
+.l-beltza .lhead{background:var(--beltza);color:var(--beltzaTxt);border-bottom:1px solid #333}
+.empty{padding:14px;color:var(--mut);font-size:14px}
+.pcard{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:var(--card);border-top:1px solid var(--line);cursor:pointer}
+.pcard:first-of-type{border-top:0}
+.av{flex:0 0 40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--card2)}
+.pmain{flex:1;min-width:0}
+.pname{font-weight:800;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.dots{display:flex;gap:4px;align-items:center;font-size:12px;color:var(--mut)}
+.dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--mut)}
+.dot.f{background:var(--txt);border-color:var(--txt)}
+.l-berdea .dot.f{background:var(--berdea);border-color:var(--berdea)}
+.l-horia .dot.f{background:var(--horia);border-color:var(--horia)}
+.plast{font-size:14px;color:var(--mut);margin-top:3px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.up{color:var(--danger);font-weight:800}.down{color:var(--berdea);font-weight:800}
+.bar{height:8px;border-radius:4px;background:var(--card2);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--txt)}
+.l-berdea .bar i{background:var(--berdea)}.l-horia .bar i{background:var(--horia)}
+.fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:6;width:68px;height:68px;border-radius:50%;border:0;background:var(--txt);color:#111;font-size:30px;box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.card h3{margin:0 0 8px;font-size:15px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.q{font-weight:700;margin:0 0 10px}
+select,input,textarea{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.btn{border:0;border-radius:12px;padding:14px;font:inherit;font-weight:800;cursor:pointer;background:var(--card2);color:var(--txt)}
+.btn.pri{background:var(--txt);color:#111}
+.btn.up{background:#3a1717;color:#ffb3b3}
+.btn.down{background:#123322;color:#9be8bd}
+.btn.sm{padding:8px 12px;font-size:14px}
+.btn:disabled{opacity:.45}
+.mic{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px}
+.mic.rec{background:var(--danger);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.7}}
+.rank{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.rank:first-of-type{border-top:0}
+.muted{color:var(--mut);font-size:14px}
+.ok{color:var(--berdea);font-size:13px;margin-top:6px}
+dialog{border:0;padding:0;background:transparent;color:var(--txt);max-width:100vw;width:100%;margin:auto 0 0}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.sheet{background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+.sheet h2{margin:0 0 6px;font-size:20px}
+.sheethead{display:flex;justify-content:space-between;align-items:center}
+.hist{padding:10px 0;border-top:1px solid var(--line)}
+.hist .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;margin-left:6px;font-weight:700}
+.chip.berdea{background:var(--berdea);color:#06210f}.chip.horia{background:var(--horia);color:#2b2100}.chip.beltza{background:#000;color:#eee;border:1px solid #444}
+.person-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.linkbtn{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:0}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--txt);color:#111;padding:10px 16px;border-radius:20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1><svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d2025"/><stop offset="1" stop-color="#0b0c0e"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbf8f1"/><stop offset="1" stop-color="#e6e1d6"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000" flood-opacity=".55"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="rotate(-7 256 270)" filter="url(#sh)">
+    <rect x="118" y="104" width="276" height="330" rx="30" fill="url(#paper)"/>
+    <!-- pinza -->
+    <rect x="196" y="84" width="120" height="44" rx="14" fill="#3a3f47"/>
+    <rect x="226" y="72" width="60" height="22" rx="11" fill="#3a3f47"/>
+    <!-- fila verde -->
+    <circle cx="170" cy="190" r="22" fill="#2fbf71"/>
+    <path d="M160 190l7 8 14-16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="208" y="180" width="150" height="20" rx="10" fill="#cfc9bd"/>
+    <!-- fila amarilla -->
+    <circle cx="170" cy="270" r="22" fill="#f2c230"/>
+    <rect x="166" y="257" width="8" height="16" rx="4" fill="#2b2100"/>
+    <circle cx="170" cy="281" r="4.5" fill="#2b2100"/>
+    <rect x="208" y="260" width="118" height="20" rx="10" fill="#cfc9bd"/>
+    <!-- fila negra: tachada a rotulador -->
+    <circle cx="170" cy="350" r="22" fill="#0b0c0e"/>
+    <path d="M161 341l18 18M179 341l-18 18" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+    <path d="M200 334c40-6 110-8 168-2 6 1 8 30 2 32-56 6-130 6-170 2-7-1-8-31 0-32z" fill="#0b0c0e"/>
+  </g>
+</svg>
+<span class="wm">BLACK<b>LIST</b></span></h1>
+    <button class="iconbtn" id="btnSettings" aria-label="Ajustes">⚙️</button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-view="motiboak">Motivos</button>
+    <button class="tab" data-view="galderak">Preguntas <span class="badge" id="qBadge" hidden></span></button>
+  </div>
+  <p class="mode" id="modeInfo"></p>
+</header>
+
+<main>
+  <div id="view-motiboak"></div>
+  <div id="view-galderak" hidden></div>
+</main>
+
+<button class="fab" id="fab" aria-label="Nuevo motivo">🎤</button>
+<div class="toast" id="toast"></div>
+
+<!-- Nuevo motivo -->
+<dialog id="dlgNew"><div class="sheet">
+  <div class="sheethead"><h2>Nuevo motivo</h2><button class="iconbtn" data-close>✕</button></div>
+  <label for="newPerson">¿Quién?</label>
+  <select id="newPerson"></select>
+  <label for="newReason">¿Qué ha hecho?</label>
+  <textarea id="newReason" placeholder="Pulsa el micro y cuéntalo, o escríbelo"></textarea>
+  <button class="btn mic" id="btnMic">🎤 Dictar</button>
+  <p class="muted" id="micInfo" hidden></p>
+  <div class="row" style="margin-top:14px">
+    <button class="btn up" id="btnUp">▲ Sube (+1)</button>
+    <button class="btn down" id="btnDown">▼ Baja (−1)</button>
+  </div>
+</div></dialog>
+
+<!-- Historial -->
+<dialog id="dlgHist"><div class="sheet">
+  <div class="sheethead"><h2 id="histTitle"></h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="muted" id="histSub"></p>
+  <div id="histList"></div>
+</div></dialog>
+
+<!-- Ajustes -->
+<dialog id="dlgSettings"><div class="sheet">
+  <div class="sheethead"><h2>Ajustes</h2><button class="iconbtn" data-close>✕</button></div>
+  <label for="setName">Tu nombre</label>
+  <input id="setName" maxlength="40">
+  <div id="groupBox">
+    <label>Grupo</label>
+    <div class="row"><input id="setGroup" readonly><button class="btn sm" id="btnShare" style="flex:0 0 auto">Compartir</button></div>
+    <button class="linkbtn" id="btnChangeGroup" style="margin-top:6px">Cambiar de grupo</button>
+  </div>
+  <div id="masterBox">
+    <label>Personas <span class="chip" style="background:var(--txt);color:#111">👑 máster</span></label>
+    <div class="row"><input id="newPersonName" placeholder="Nombre" maxlength="40"><button class="btn sm pri" id="btnAddPerson" style="flex:0 0 auto">Añadir</button></div>
+    <div id="peopleList"></div>
+    <label>Usuarios que votan</label>
+    <p class="muted" style="margin:0 0 4px">Cada móvil que entra al grupo. Los resultados salen antes de hora cuando han votado todos, así que quita los que ya no se usen.</p>
+    <div id="memberList"></div>
+    <label for="setPer2">Puntos por lista en el ámbito de preguntas</label>
+    <input id="setPer2" type="number" min="5" max="500" step="1">
+    <label>Reiniciar</label>
+    <p class="muted" style="margin:0 0 8px">Pone a todos a 0 y en Lista Berdea en ese ámbito. No se puede deshacer desde la app.</p>
+    <div class="row">
+      <button class="btn up" id="btnResetMot">Reiniciar Motivos</button>
+      <button class="btn up" id="btnResetPreg">Reiniciar Preguntas</button>
+    </div>
+  </div>
+  <div id="demoRoleBox">
+    <label>Demo</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:15px;margin:0"><input type="checkbox" id="demoMember" style="width:22px;height:22px"> Ver la app como un miembro (sin permisos de máster)</label>
+  </div>
+  <label for="setLang">Idioma del dictado</label>
+  <select id="setLang"><option value="es-ES">Castellano</option><option value="eu-ES">Euskera</option></select>
+  <div id="notifBox">
+    <label>Notificación diaria</label>
+    <button class="btn" id="btnNotif" style="width:100%">Activar notificaciones</button>
+    <p class="muted" id="notifInfo"></p>
+  </div>
+  <button class="btn pri" id="btnSaveSettings" style="width:100%;margin-top:16px">Guardar</button>
+</div></dialog>
+
+<!-- Bienvenida -->
+<dialog id="dlgWelcome"><div class="sheet">
+  <h2>Ongi etorri a BLACK LIST</h2>
+  <p class="muted" id="welcomeTxt"></p>
+  <label for="wName">Tu nombre</label>
+  <input id="wName" maxlength="40" placeholder="Cómo te verán los demás">
+  <div id="wGroupBox">
+    <label for="wGroup">Código de grupo</label>
+    <input id="wGroup" maxlength="40" placeholder="p. ej. cuadrilla-donosti" autocapitalize="none">
+    <p class="muted">Todos los del grupo tienen que usar el mismo código. Si te han pasado un enlace, ya viene puesto.</p>
+  </div>
+  <button class="btn pri" id="btnWelcome" style="width:100%;margin-top:14px">Entrar</button>
+  <button class="btn" id="btnCreateGroup" style="width:100%;margin-top:10px">Crear grupo nuevo (seré el máster)</button>
+</div></dialog>
+
+<!-- Confirmación -->
+<dialog id="dlgConfirm"><div class="sheet">
+  <p id="confirmTxt" style="margin:0 0 16px;font-weight:700"></p>
+  <input id="confirmInput" maxlength="40" style="margin:-4px 0 16px" hidden>
+  <div class="row"><button class="btn" id="confirmNo">Cancelar</button><button class="btn pri" id="confirmYes">Sí</button></div>
+</div></dialog>
+
+<script src="config.js"></script>
+<script src="questions.js"></script>
+<script type="module">
+/* ======================= utilidades ======================= */
+const C = window.LB_CONFIG || {};
+const BANK = window.LB_PREGUNTAS || [];
+const PER1 = 5;                // puntos por lista en el ámbito de motivos
+const DEFAULT_PER2 = 25;       // puntos por lista en el ámbito de preguntas (editable)
+const AWARDS = [5, 4, 3, 2, 1];
+const LISTS = [
+  { id: 'berdea', name: 'Lista Berdea' },
+  { id: 'horia',  name: 'Lista Horia'  },
+  { id: 'beltza', name: 'Lista Beltza' }
+];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const dkey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// Todo el grupo funciona en hora peninsular española, sea cual sea la zona del móvil.
+const TZ = 'Europe/Madrid', OPEN_H = 10, CLOSE_H = 20;
+function madridNow() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const g = t => parts.find(p => p.type === t).value;
+  return { date: `${g('year')}-${g('month')}-${g('day')}`, h: +g('hour') };
+}
+const today = () => madridNow().date;
+const prevDay = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
+// 'antes' (<10:00), 'abierta' (10:00-19:59), 'cerrada' (>=20:00, resultados publicados)
+const hourPhase = () => { const h = madridNow().h; return h < OPEN_H ? 'antes' : h < CLOSE_H ? 'abierta' : 'cerrada'; };
+// Usuarios (dispositivos) del grupo que deben votar, y quién ha votado ya las 3 preguntas
+// Reinicios del máster: lo anterior a la marca de tiempo deja de contar (los datos no se borran de la base de datos)
+const resetAt = k => +(state.settings[k] || 0);
+const validVotes = () => Object.values(state.votes).filter(v => (v.at || 0) >= resetAt('resetPreguntasAt'));
+const voteOf = id => { const v = state.votes[id]; return v && (v.at || 0) >= resetAt('resetPreguntasAt') ? v : undefined; };
+const memberIds = () => Object.keys(state.members);
+const votersDone = date => memberIds().filter(m => [0, 1, 2].every(q => voteOf(`${date}_${q}_${m}`)));
+const allVoted = date => memberIds().length > 0 && votersDone(date).length === memberIds().length;
+// La votación se cierra a las 20:00 o antes, en cuanto han votado todos
+const phase = () => { const p = hourPhase(); return p === 'abierta' && allVoted(today()) ? 'cerrada' : p; };
+const ls = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+function hash(s) { let h = 2166136261 >>> 0; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+function fmtDate(ms) {
+  const d = new Date(ms), now = new Date();
+  const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  if (dkey(d) === dkey(now)) return 'hoy ' + hm;
+  const y = new Date(now); y.setDate(y.getDate() - 1);
+  if (dkey(d) === dkey(y)) return 'ayer ' + hm;
+  return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' + hm;
+}
+function askConfirm(msg, input) {
+  return new Promise(res => {
+    const d = $('#dlgConfirm'); $('#confirmTxt').textContent = msg;
+    const inp = $('#confirmInput'); inp.hidden = input === undefined; inp.value = input ?? '';
+    const done = v => { d.close(); $('#confirmYes').onclick = $('#confirmNo').onclick = null; res(v); };
+    $('#confirmYes').onclick = () => done(input === undefined ? true : inp.value.trim()); $('#confirmNo').onclick = () => done(false);
+    d.oncancel = () => done(false); d.showModal(); if (!inp.hidden) inp.focus();
+  });
+}
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/* ======================= estado y almacenamiento ======================= */
+// state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
+//        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, settings: {} });
+let state = empty();
+let me = ls.get('lb_me', {});   // {name, group, id}
+if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
+
+function pickQuestions(date, group) {
+  const pool = [...BANK, ...Object.values(state.questions).map(q => q.text)];
+  const used = new Set(Object.values(state.days).flatMap(d => d.qs || []));
+  let fresh = pool.filter(q => !used.has(q));
+  if (fresh.length < 3) fresh = pool.slice();
+  const r = rng(hash(group + '|' + date));
+  for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
+  return fresh.slice(0, 3);
+}
+
+class LocalStore {
+  constructor() { this.key = 'lb_demo_data'; this.cb = () => {}; this.voter = me.id; }
+  async init(cb) {
+    this.cb = cb; state = Object.assign(empty(), ls.get(this.key, {}));
+    if (!Object.keys(state.people).length && !ls.get('lb_demo_seeded')) {
+      ['Ane', 'Jon', 'Miren', 'Iker', 'Leire', 'Unai'].forEach(n => { state.people[uid()] = { name: n, at: Date.now() }; });
+      ls.set('lb_demo_seeded', true); this.save();
+    }
+    if (!state.settings.owner) { state.settings.owner = me.id; this.save(); }
+    state.members = { [me.id]: { name: me.name, at: Date.now() } };
+    cb();
+  }
+  save() { ls.set(this.key, state); }
+  async put(coll, id, data) { state[coll][id] = data; this.save(); this.cb(); }
+  async patch(coll, id, data) { state[coll][id] = Object.assign({}, state[coll][id], data); this.save(); this.cb(); }
+  async del(coll, id) { delete state[coll][id]; this.save(); this.cb(); }
+  async setSettings(data) { state.settings = Object.assign({}, state.settings, data); this.save(); this.cb(); }
+  async saveMember() { state.members[me.id] = { name: me.name, at: Date.now() }; }
+  async ensureDay(date) { if (!state.days[date]) await this.put('days', date, { qs: pickQuestions(date, 'demo') }); }
+}
+
+class FireStore {
+  async init(cb) {
+    const V = '10.12.2';
+    const [{ initializeApp }, fs, au] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
+      import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`)
+    ]);
+    this.fs = fs;
+    const app = initializeApp(C.firebase);
+    this.db = fs.getFirestore(app);
+    const auth = au.getAuth(app);
+    const cred = await au.signInAnonymously(auth);
+    this.voter = cred.user.uid;
+    this.g = me.group;
+    // el grupo lo crea el máster; los demás solo pueden unirse a uno que ya exista
+    const gref = fs.doc(this.db, 'groups', this.g);
+    const gs = await fs.getDoc(gref);
+    if (!gs.exists()) {
+      if (me.intent !== 'create') throw new Error('NOEXISTE');
+      await fs.setDoc(gref, { owner: this.voter, ownerName: me.name, per2: DEFAULT_PER2, createdAt: Date.now() });
+    } else if (me.intent === 'create') throw new Error('EXISTE');
+    delete me.intent; ls.set('lb_me', me);
+    await fs.setDoc(fs.doc(this.db, 'groups', this.g, 'members', this.voter), { name: me.name, at: Date.now() }, { merge: true });
+    const ready = new Set(), need = ['people', 'events', 'questions', 'votes', 'days', 'members', 'settings'];
+    let first = true; // no pintar hasta tener todas las colecciones la primera vez
+    const fire = k => { if (!ready.has(k)) { ready.add(k); if (ready.size === need.length) { first = false; cb(); } } else if (!first) cb(); };
+    for (const coll of need.slice(0, 6)) {
+      fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
+        const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; fire(coll);
+      }, err => { console.error(coll, err); toast('Error de conexión: ' + err.code); });
+    }
+    fs.onSnapshot(fs.doc(this.db, 'groups', this.g), snap => { state.settings = snap.data() || {}; fire('settings'); });
+  }
+  ref(coll, id) { return this.fs.doc(this.db, 'groups', this.g, coll, id); }
+  async put(coll, id, data) { await this.fs.setDoc(this.ref(coll, id), data); }
+  async patch(coll, id, data) { await this.fs.setDoc(this.ref(coll, id), data, { merge: true }); }
+  async del(coll, id) { await this.fs.deleteDoc(this.ref(coll, id)); }
+  async setSettings(data) { await this.fs.setDoc(this.fs.doc(this.db, 'groups', this.g), data, { merge: true }); }
+  async ensureDay(date) {
+    if (state.days[date]) return;
+    const r = this.ref('days', date), fs = this.fs;
+    await fs.runTransaction(this.db, async tx => {
+      const s = await tx.get(r);
+      if (!s.exists()) tx.set(r, { qs: pickQuestions(date, this.g) });
+    });
+  }
+  async saveMember() { await this.fs.setDoc(this.ref('members', this.voter), { name: me.name, at: Date.now() }, { merge: true }); }
+  async savePushSub(sub) {
+    await this.fs.setDoc(this.fs.doc(this.db, 'pushSubs', this.voter),
+      { group: this.g, sub: JSON.parse(JSON.stringify(sub)), at: Date.now() });
+  }
+}
+
+const SHARED = !!C.firebase;
+// Máster = quien creó el grupo. En la demo se puede simular ser miembro.
+const isMaster = () => !!store && (SHARED ? state.settings.owner === store.voter : !ls.get('lb_demo_member'));
+let store = null;
+
+/* ======================= cálculos ======================= */
+const activePeople = () => Object.entries(state.people).filter(([, p]) => !p.removed)
+  .map(([id, p]) => ({ id, ...p })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+function listPos(points, per) {
+  const i = Math.min(2, Math.floor(points / per));
+  return { i, inList: points - i * per };
+}
+function calcMotivos() {
+  const per = {};
+  for (const [id] of Object.entries(state.people)) per[id] = { p: 0, hist: [] };
+  const evs = Object.entries(state.events).map(([id, e]) => ({ id, ...e })).filter(e => e.at >= resetAt('resetMotivosAt')).sort((a, b) => a.at - b.at);
+  for (const e of evs) {
+    const x = per[e.personId]; if (!x) continue;
+    const before = x.p; x.p = Math.max(0, before + e.delta);
+    x.hist.push({ ...e, before, after: x.p });
+  }
+  return per;
+}
+function dayTally(date) {
+  const t = {};
+  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) t[v.personId] = (t[v.personId] || 0) + 1;
+  const arr = Object.entries(t).map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n);
+  // ranking con empates: mismo nº de votos = mismo puesto
+  let rank = 0;
+  arr.forEach((x, i) => { if (i === 0 || x.n < arr[i - 1].n) rank = i; x.rank = rank; x.pts = rank < AWARDS.length ? AWARDS[rank] : 0; });
+  return arr.filter(x => x.pts > 0);
+}
+function calcPreguntas() {
+  const total = {}; const t = today();
+  const closedToday = phase() === 'cerrada';
+  const dates = [...new Set(validVotes().map(v => v.date))].filter(d => d < t || (closedToday && d === t));
+  for (const d of dates) for (const x of dayTally(d)) total[x.id] = (total[x.id] || 0) + x.pts;
+  return total;
+}
+const per2 = () => Math.max(5, parseInt(state.settings.per2) || DEFAULT_PER2);
+
+/* ======================= render ======================= */
+let view = location.hash === '#galderak' ? 'galderak' : 'motiboak';
+function setView(v) {
+  view = v;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  $('#view-motiboak').hidden = v !== 'motiboak';
+  $('#view-galderak').hidden = v !== 'galderak';
+  $('#fab').hidden = v !== 'motiboak';
+  history.replaceState(null, '', v === 'galderak' ? '#galderak' : '#');
+  if (v === 'galderak') store && store.ensureDay(today()).catch(console.error);
+  render();
+}
+function avatar(name) { return esc((name || '?').trim().charAt(0).toUpperCase()); }
+
+function renderMotivos() {
+  const calc = calcMotivos(); const people = activePeople();
+  if (!people.length) return isMaster()
+    ? `<div class="card"><p>No hay personas todavía.</p><button class="btn pri" onclick="document.getElementById('btnSettings').click()">Añadir personas</button></div>`
+    : `<div class="card"><p>El máster todavía no ha añadido personas.</p></div>`;
+  const by = [[], [], []];
+  for (const p of people) {
+    const c = calc[p.id] || { p: 0, hist: [] }; const pos = listPos(c.p, PER1);
+    by[pos.i].push({ ...p, ...c, ...pos, last: c.hist[c.hist.length - 1] });
+  }
+  return LISTS.map((L, i) => {
+    const arr = by[i].sort((a, b) => b.p - a.p || a.name.localeCompare(b.name, 'es'));
+    const rows = arr.map(x => {
+      const dots = i < 2
+        ? Array.from({ length: PER1 }, (_, k) => `<span class="dot ${k < x.inList ? 'f' : ''}"></span>`).join('')
+        : `<span>${x.p} pts</span>`;
+      const last = x.last
+        ? `<span class="${x.last.delta > 0 ? 'up' : 'down'}">${x.last.delta > 0 ? '▲' : '▼'}</span> ${esc(x.last.reason || '(sin motivo)')}`
+        : 'Sin motivos todavía';
+      return `<div class="pcard" data-person="${esc(x.id)}">
+        <div class="av">${avatar(x.name)}</div>
+        <div class="pmain"><div class="pname"><span>${esc(x.name)}</span><span class="dots">${dots}</span></div>
+        <div class="plast">${last}</div></div></div>`;
+    }).join('');
+    return `<section class="list l-${L.id}"><div class="lhead"><span>${L.name}</span><small>${arr.length}</small></div>
+      ${rows || '<div class="empty">Nadie por aquí.</div>'}</section>`;
+  }).join('');
+}
+
+function resultsCard(title, date) {
+  const r = dayTally(date);
+  return `<div class="card"><h3>${title}</h3>` + (r.length
+    ? r.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(state.people[x.id].name)}</span><span>+${x.pts}</span></div>`).join('')
+    : '<p class="muted">Nadie votó.</p>') + `</div>`;
+}
+function renderPreguntas() {
+  const people = activePeople(); const t = today(); const day = state.days[t]; const ph = phase();
+  let html = '';
+  if (!people.length) {
+    html += `<div class="card"><p>${isMaster() ? 'Añade personas en ⚙️ para poder votar.' : 'El máster todavía no ha añadido personas.'}</p></div>`;
+  } else if (ph === 'antes') {
+    html += `<div class="card"><h3>Preguntas de hoy</h3><p>Las preguntas de hoy salen a las ${OPEN_H}:00.</p></div>`;
+    if (validVotes().some(v => v.date === prevDay(t))) html += resultsCard('Resultados de ayer', prevDay(t));
+  } else if (ph === 'cerrada') {
+    html += resultsCard(hourPhase() === 'abierta' ? 'Resultados de hoy · ya han votado todos' : 'Resultados de hoy', t);
+    html += `<p class="muted" style="text-align:center;margin:-4px 0 14px">Mañana a las ${OPEN_H}:00, nuevas preguntas.</p>`;
+  } else if (!day) {
+    html += `<div class="card"><p class="muted">Cargando las preguntas de hoy…</p></div>`;
+  } else {
+    const voter = store.voter;
+    html += `<div class="card"><h3>Preguntas de hoy</h3>` + day.qs.map((q, i) => {
+      const myVote = voteOf(`${t}_${i}_${voter}`);
+      const opts = (myVote ? '' : `<option value="">Elige a alguien…</option>`) + people.map(p =>
+        `<option value="${esc(p.id)}" ${myVote && myVote.personId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+      return `<div style="${i ? 'margin-top:16px;padding-top:14px;border-top:1px solid var(--line)' : ''}">
+        <p class="q">${i + 1}. ${esc(q)}</p>
+        <select data-vote="${i}">${opts}</select>
+        <p class="ok" ${myVote ? '' : 'hidden'}>✓ Votado</p></div>`;
+    }).join('') + `<p class="muted" style="margin-top:14px">🔒 Votación secreta. Han votado ${votersDone(t).length} de ${memberIds().length}. Los resultados salen cuando hayan votado todos, o a las ${CLOSE_H}:00 como tarde.</p></div>`;
+    if (validVotes().some(v => v.date === prevDay(t))) html += resultsCard('Resultados de ayer', prevDay(t));
+  }
+
+  // listas del ámbito 2
+  const tot = calcPreguntas(); const P = per2(); const by = [[], [], []];
+  for (const p of people) { const pts = tot[p.id] || 0; const pos = listPos(pts, P); by[pos.i].push({ ...p, pts, ...pos }); }
+  html += LISTS.map((L, i) => {
+    const arr = by[i].sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name, 'es'));
+    const rows = arr.map(x => `<div class="pcard" style="cursor:default"><div class="av">${avatar(x.name)}</div><div class="pmain">
+      <div class="pname"><span>${esc(x.name)}</span><span class="dots">${i < 2 ? `${x.inList}/${P}` : `${x.pts} pts`}</span></div>
+      ${i < 2 ? `<div class="bar"><i style="width:${Math.min(100, x.inList / P * 100)}%"></i></div>` : ''}</div></div>`).join('');
+    return `<section class="list l-${L.id}"><div class="lhead"><span>${L.name}</span><small>${arr.length}</small></div>${rows || '<div class="empty">Nadie por aquí.</div>'}</section>`;
+  }).join('');
+
+  if (isMaster()) {
+    const own = Object.entries(state.questions).sort((a, b) => b[1].at - a[1].at);
+    html += `<div class="card"><h3>Banco de preguntas 👑</h3>
+    <textarea id="newQ" placeholder="Describe la situación y termina con «¿Quién?»" maxlength="300"></textarea>
+    <button class="btn pri" id="btnAddQ" style="width:100%;margin-top:10px">Añadir al banco</button>
+    <p class="muted" style="margin-top:8px">${BANK.length + own.length} preguntas en el banco (${own.length} añadidas por ti). Las nuevas pueden salir a partir de mañana.</p>
+    ${own.map(([id, q]) => `<div class="person-row"><span style="padding-right:10px">${esc(q.text)}</span><button class="linkbtn" data-delq="${esc(id)}">Borrar</button></div>`).join('')}</div>`;
+  }
+  return html;
+}
+
+function updateBadge() {
+  const b = $('#qBadge'); const t = today(); const day = state.days[t];
+  if (!store || !day || !activePeople().length || phase() !== 'abierta') { b.hidden = true; return; }
+  const left = [0, 1, 2].filter(i => !voteOf(`${t}_${i}_${store.voter}`)).length;
+  b.hidden = !left; b.textContent = left;
+}
+
+function render() {
+  if (!store) return;
+  const keepQ = $('#newQ') ? $('#newQ').value : '';
+  if (view === 'motiboak') $('#view-motiboak').innerHTML = renderMotivos();
+  else { $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ; }
+  updateBadge();
+  if ($('#dlgHist').open && openHist) showHist(openHist);
+}
+
+/* ======================= historial ======================= */
+let openHist = null;
+function showHist(pid) {
+  openHist = pid;
+  const p = state.people[pid]; if (!p) return;
+  const c = calcMotivos()[pid] || { p: 0, hist: [] };
+  const pos = listPos(c.p, PER1);
+  $('#histTitle').textContent = p.name;
+  $('#histSub').innerHTML = `${LISTS[pos.i].name} · ${c.p} punto${c.p === 1 ? '' : 's'} en total`;
+  $('#histList').innerHTML = c.hist.slice().reverse().map(h => {
+    const a = listPos(h.before, PER1).i, b = listPos(h.after, PER1).i;
+    const change = a !== b ? `<span class="chip ${LISTS[b].id}">→ ${LISTS[b].name}</span>` : '';
+    const eff = h.after - h.before;
+    const sign = h.delta > 0 ? `<span class="up">▲ +1</span>` : (eff === 0 ? `<span class="down">▼ −1</span> <span class="muted">(ya en 0)</span>` : `<span class="down">▼ −1</span>`);
+    return `<div class="hist"><div>${sign}${change}</div><div style="margin:4px 0">${esc(h.reason || '(sin motivo)')}</div>
+      <div class="meta"><span>${fmtDate(h.at)}${h.by ? ' · ' + esc(h.by) : ''}</span>${isMaster() ? `<span><button class="linkbtn" data-editev="${esc(h.id)}">Editar</button> · <button class="linkbtn" data-delev="${esc(h.id)}">Borrar</button></span>` : ''}</div></div>`;
+  }).join('') || '<p class="muted">Sin motivos todavía.</p>';
+  if (!$('#dlgHist').open) $('#dlgHist').showModal();
+}
+$('#histList').addEventListener('click', async e => {
+  if (e.target.dataset.editev) { openNew(e.target.dataset.editev); return; }
+  const id = e.target.dataset.delev; if (!id || !isMaster()) return;
+  if (!await askConfirm('¿Borrar este motivo?')) return;
+  await store.del('events', id); toast('Motivo borrado');
+});
+$('#dlgHist').addEventListener('close', () => { openHist = null; });
+
+/* ======================= nuevo motivo + dictado ======================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recBase = '';
+function stopRec() { if (rec) { try { rec.stop(); } catch {} } }
+$('#btnMic').addEventListener('click', () => {
+  if (!SR) { $('#micInfo').hidden = false; $('#micInfo').textContent = 'Este navegador no permite dictado. Usa el micrófono del teclado del móvil o escríbelo.'; return; }
+  if (rec) { stopRec(); return; }
+  rec = new SR(); rec.lang = ls.get('lb_lang', 'es-ES'); rec.interimResults = true; rec.continuous = false;
+  recBase = $('#newReason').value ? $('#newReason').value.trim() + ' ' : '';
+  rec.onresult = ev => { let t = ''; for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; $('#newReason').value = recBase + t; };
+  rec.onerror = ev => { $('#micInfo').hidden = false; $('#micInfo').textContent = ev.error === 'not-allowed' ? 'Permiso de micrófono denegado.' : 'Error de dictado: ' + ev.error; };
+  rec.onend = () => { rec = null; $('#btnMic').classList.remove('rec'); $('#btnMic').textContent = '🎤 Dictar'; };
+  $('#micInfo').hidden = true;
+  try { rec.start(); $('#btnMic').classList.add('rec'); $('#btnMic').textContent = '⏹ Parar'; } catch (err) { rec = null; }
+});
+let editingId = null;
+function openNew(evId) {
+  const people = activePeople();
+  if (!people.length) { toast(isMaster() ? 'Primero añade personas en ⚙️' : 'El máster todavía no ha añadido personas'); return; }
+  const ev = evId ? state.events[evId] : null;
+  editingId = ev ? evId : null;
+  $('#dlgNew h2').textContent = ev ? 'Editar motivo' : 'Nuevo motivo';
+  $('#newPerson').innerHTML = people.map(p => `<option value="${esc(p.id)}" ${ev && ev.personId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  $('#newReason').value = ev ? ev.reason : ''; $('#micInfo').hidden = true;
+  if ($('#dlgHist').open && ev) $('#dlgHist').close();
+  $('#dlgNew').showModal();
+}
+$('#fab').addEventListener('click', () => openNew());
+async function addEvent(delta) {
+  const personId = $('#newPerson').value, reason = $('#newReason').value.trim();
+  if (!personId) return;
+  if (!reason) { toast('Cuenta el motivo'); return; }
+  stopRec();
+  $('#btnUp').disabled = $('#btnDown').disabled = true;
+  try {
+    if (editingId && isMaster()) {
+      await store.patch('events', editingId, { personId, delta, reason, editedAt: Date.now() });
+      $('#dlgNew').close(); toast('Motivo editado');
+    } else {
+      await store.put('events', uid(), { personId, delta, reason, by: me.name || '', byUid: store.voter, at: Date.now() });
+      $('#dlgNew').close(); toast(delta > 0 ? '▲ Sube un punto' : '▼ Baja un punto');
+    }
+  } catch (e) { toast('No se pudo guardar'); console.error(e); }
+  finally { $('#btnUp').disabled = $('#btnDown').disabled = false; }
+}
+$('#btnUp').addEventListener('click', () => addEvent(1));
+$('#btnDown').addEventListener('click', () => addEvent(-1));
+$('#dlgNew').addEventListener('close', stopRec);
+
+/* ======================= eventos de las vistas ======================= */
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome') d.close(); }));
+$('#view-motiboak').addEventListener('click', e => { const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person); });
+$('#view-galderak').addEventListener('change', async e => {
+  const q = e.target.dataset.vote; if (q === undefined) return;
+  if (phase() !== 'abierta') { toast('La votación está cerrada'); render(); return; }
+  const t = today(), id = `${t}_${q}_${store.voter}`;
+  try {
+    if (!e.target.value) { toast('Elige a alguien: el voto no se puede dejar en blanco'); render(); return; }
+    await store.put('votes', id, { date: t, q: +q, voter: store.voter, personId: e.target.value, at: Date.now() });
+  } catch (err) { toast('No se pudo votar'); console.error(err); }
+});
+$('#view-galderak').addEventListener('click', async e => {
+  if (e.target.dataset.delq && isMaster()) {
+    if (await askConfirm('¿Borrar esta pregunta del banco?')) { await store.del('questions', e.target.dataset.delq); toast('Pregunta borrada'); }
+    return;
+  }
+  if (e.target.id !== 'btnAddQ' || !isMaster()) return;
+  const text = $('#newQ').value.trim();
+  if (text.length < 10) { toast('Escribe una pregunta algo más larga'); return; }
+  await store.put('questions', uid(), { text, by: me.name || '', at: Date.now() });
+  $('#newQ').value = ''; toast('Pregunta añadida');
+});
+
+/* ======================= ajustes ======================= */
+function renderMemberList() {
+  $('#memberList').innerHTML = Object.entries(state.members).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || '', 'es')).map(([id, m]) =>
+    `<div class="person-row"><span>${esc(m.name || '¿?')}${id === store.voter ? ' <span class="muted">(tú)</span>' : ''}</span>${id === store.voter ? '' : `<button class="linkbtn" data-rmm="${esc(id)}">Quitar</button>`}</div>`).join('');
+}
+$('#memberList').addEventListener('click', async e => {
+  const id = e.target.dataset.rmm; if (!id || !isMaster()) return;
+  if (!await askConfirm(`¿Quitar a ${state.members[id].name} de los usuarios que votan? Si vuelve a abrir la app, se añadirá de nuevo.`)) return;
+  await store.del('members', id); renderMemberList();
+});
+function renderPeopleList() {
+  $('#peopleList').innerHTML = activePeople().map(p =>
+    `<div class="person-row"><span>${esc(p.name)}</span><span><button class="linkbtn" data-renp="${esc(p.id)}">Renombrar</button> · <button class="linkbtn" data-rmp="${esc(p.id)}">Quitar</button></span></div>`).join('')
+    || '<p class="muted">Todavía no hay nadie.</p>';
+}
+$('#btnSettings').addEventListener('click', () => {
+  $('#setName').value = me.name || '';
+  $('#setGroup').value = me.group || '';
+  $('#groupBox').hidden = !SHARED;
+  $('#setPer2').value = per2();
+  $('#masterBox').hidden = !isMaster();
+  $('#demoRoleBox').hidden = SHARED;
+  $('#demoMember').checked = !!ls.get('lb_demo_member');
+  $('#setLang').value = ls.get('lb_lang', 'es-ES');
+  setupNotifUI();
+  renderPeopleList(); renderMemberList();
+  $('#dlgSettings').showModal();
+});
+$('#btnAddPerson').addEventListener('click', async () => {
+  if (!isMaster()) return;
+  const name = $('#newPersonName').value.trim(); if (!name) return;
+  if (activePeople().some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Ya existe'); return; }
+  await store.put('people', uid(), { name, at: Date.now() });
+  $('#newPersonName').value = ''; renderPeopleList();
+});
+$('#peopleList').addEventListener('click', async e => {
+  if (!isMaster()) return;
+  if (e.target.dataset.renp) {
+    const pid = e.target.dataset.renp;
+    const name = await askConfirm('Nuevo nombre', state.people[pid].name);
+    if (name && name !== state.people[pid].name) { await store.patch('people', pid, { name }); renderPeopleList(); render(); }
+    return;
+  }
+  const id = e.target.dataset.rmp; if (!id) return;
+  if (!await askConfirm(`¿Quitar a ${state.people[id].name}? Su historial se conserva pero deja de aparecer.`)) return;
+  await store.patch('people', id, { removed: true }); renderPeopleList();
+});
+$('#btnSaveSettings').addEventListener('click', async () => {
+  const oldName = me.name;
+  me.name = $('#setName').value.trim() || me.name; ls.set('lb_me', me);
+  if (me.name !== oldName) await store.saveMember().catch(console.error);
+  ls.set('lb_lang', $('#setLang').value);
+  const p = parseInt($('#setPer2').value);
+  if (!SHARED) ls.set('lb_demo_member', $('#demoMember').checked);
+  if (isMaster() && p && p !== per2()) await store.setSettings({ per2: Math.max(5, Math.min(500, p)) });
+  $('#dlgSettings').close(); updateModeInfo(); render(); toast('Guardado');
+});
+$('#btnShare').addEventListener('click', async () => {
+  const url = location.origin + location.pathname + '?g=' + encodeURIComponent(me.group);
+  try { if (navigator.share) await navigator.share({ title: 'BLACK LIST', text: 'Únete a nuestro grupo de BLACK LIST', url }); else { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } } catch {}
+});
+$('#btnChangeGroup').addEventListener('click', async () => {
+  if (!await askConfirm('Cambiar de grupo recarga la app. ¿Seguir?')) return;
+  me.group = ''; ls.set('lb_me', me); location.href = location.pathname;
+});
+
+async function doReset(key, label) {
+  if (!isMaster()) return;
+  if (!await askConfirm(`¿Reiniciar de 0 el ámbito ${label}? Todos vuelven a Lista Berdea con 0 puntos.`)) return;
+  if (!await askConfirm(`Seguro: se reinicia ${label} para todo el grupo.`)) return;
+  await store.setSettings({ [key]: Date.now() });
+  $('#dlgSettings').close(); render(); toast(`${label} reiniciado`);
+}
+$('#btnResetMot').addEventListener('click', () => doReset('resetMotivosAt', 'Motivos'));
+$('#btnResetPreg').addEventListener('click', () => doReset('resetPreguntasAt', 'Preguntas'));
+
+/* ======================= notificaciones ======================= */
+function setupNotifUI() {
+  const box = $('#notifBox'), info = $('#notifInfo'), btn = $('#btnNotif');
+  box.hidden = false;
+  if (!SHARED || !C.vapidPublicKey) { btn.disabled = true;
+    info.textContent = !SHARED ? 'Solo disponible en modo compartido (con Firebase configurado).' : 'Falta configurar la clave VAPID en config.js.'; return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    btn.disabled = true;
+    info.textContent = isIOS() && !isStandalone()
+      ? 'En iPhone: abre esta web en Safari → Compartir → «Añadir a pantalla de inicio», y abre la app desde ese icono.'
+      : 'Este navegador no admite notificaciones push.';
+    return;
+  }
+  btn.disabled = false;
+  info.textContent = Notification.permission === 'granted' ? 'Activadas en este dispositivo.' : 'Recibirás un aviso al día con las 3 preguntas.';
+}
+function b64ToU8(b64) { const p = '='.repeat((4 - b64.length % 4) % 4); const s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+$('#btnNotif').addEventListener('click', async () => {
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Permiso denegado'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(C.vapidPublicKey) });
+    await store.savePushSub(sub);
+    toast('Notificaciones activadas'); setupNotifUI();
+  } catch (e) { console.error(e); toast('No se pudieron activar'); }
+});
+
+/* ======================= arranque ======================= */
+function updateModeInfo() {
+  const role = isMaster() ? ' · 👑 máster' : '';
+  $('#modeInfo').textContent = (SHARED ? `Grupo: ${me.group}` : 'Demo: los datos solo se guardan en este dispositivo') + role;
+}
+async function start() {
+  store = SHARED ? new FireStore() : new LocalStore();
+  try {
+    await store.init(() => { updateModeInfo(); render(); });
+  } catch (e) {
+    console.error(e);
+    if (e.message === 'NOEXISTE' || e.message === 'EXISTE') {
+      const msg = e.message === 'NOEXISTE' ? `El grupo «${me.group}» no existe. Pide el enlace al máster.` : `El grupo «${me.group}» ya existe. Elige otro código o únete a él.`;
+      delete me.intent; me.group = ''; ls.set('lb_me', me); store = null;
+      welcome(); toast(msg); return;
+    }
+    $('#view-motiboak').innerHTML = `<div class="card"><p>No se pudo conectar con el servidor.</p><p class="muted">${esc(e.message || e)}</p></div>`;
+    return;
+  }
+  await store.ensureDay(today()).catch(console.error);
+  setView(view);
+}
+function welcome() {
+  const qg = new URLSearchParams(location.search).get('g');
+  $('#wName').value = me.name || '';
+  $('#wGroup').value = qg || me.group || '';
+  $('#wGroupBox').hidden = !SHARED;
+  $('#btnCreateGroup').hidden = !SHARED || !!qg;
+  $('#btnWelcome').textContent = SHARED ? 'Unirme al grupo' : 'Entrar';
+  $('#welcomeTxt').textContent = SHARED
+    ? 'Pon tu nombre y el código del grupo para ver las mismas listas que tu cuadrilla.'
+    : 'Esto es la versión demo: hay personas de ejemplo y todo se guarda solo en este dispositivo.';
+  $('#dlgWelcome').showModal();
+}
+$('#dlgWelcome').addEventListener('cancel', e => e.preventDefault());
+$('#btnCreateGroup').addEventListener('click', () => enter(true));
+$('#btnWelcome').addEventListener('click', () => enter(false));
+function enter(create) {
+  const name = $('#wName').value.trim();
+  const group = $('#wGroup').value.trim().toLowerCase().replace(/[^a-z0-9ñ_-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!name) { toast('Pon tu nombre'); return; }
+  if (SHARED && group.length < 3) { toast('El código de grupo necesita al menos 3 caracteres'); return; }
+  me.name = name; if (SHARED) { me.group = group; me.intent = create ? 'create' : 'join'; } ls.set('lb_me', me);
+  $('#dlgWelcome').close();
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+  start();
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(console.error);
+const qg = new URLSearchParams(location.search).get('g');
+if (!me.name || (SHARED && (!me.group || (qg && qg !== me.group)))) welcome(); else start();
+
+// cambiar de fase (10:00 / 20:00) o de día sin recargar
+let lastPhase = phase() + today();
+setInterval(() => { const p = phase() + today(); if (p !== lastPhase && store) { lastPhase = p; store.ensureDay(today()).catch(console.error); render(); } }, 30000);
+// al volver a la app otro día, refrescar preguntas
+document.addEventListener('visibilitychange', () => { if (!document.hidden && store) { store.ensureDay(today()).catch(console.error); render(); } });
+</script>
+</body>
+</html>
