@@ -1,0 +1,116 @@
+// Notificaciones de BLACK LIST. Lo ejecuta .github/workflows/daily-push.yml
+//   morning  → 10:00 Madrid: preguntas nuevas (a todos)
+//   reminder → 19:55 Madrid: recordatorio (solo a quien le falte alguna pregunta)
+//   results  → cada 15 min entre 10:00 y 20:40: si en un grupo ya han votado todos
+//              (o son las 20:00 o más tarde), avisa una sola vez de que están los resultados
+// GitHub programa en UTC: cada aviso se lanza en la hora UTC de invierno y en la de verano,
+// y el script decide con la hora real de Madrid. Lanzado a mano (FORCE=1) envía sin mirar la hora.
+import admin from 'firebase-admin';
+import webpush from 'web-push';
+
+const need = ['FIREBASE_SERVICE_ACCOUNT', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_CONTACT'];
+for (const k of need) if (!process.env[k]) { console.error(`Falta el secret ${k}`); process.exit(1); }
+
+function madrid() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  const g = t => parts.find(p => p.type === t).value;
+  return { date: `${g('year')}-${g('month')}-${g('day')}`, label: `${g('hour')}:${g('minute')}`,
+           secs: +g('hour') * 3600 + +g('minute') * 60 + +g('second') };
+}
+const H = h => h * 3600;
+// GitHub suele retrasar los cron: morning y reminder arrancan antes y esperan a la hora exacta.
+const TIMED = { morning: { at: H(10), until: H(10.5) }, reminder: { at: H(19) + 55 * 60, until: H(20) } };
+const EARLY = 25 * 60;
+const FORCE = !!process.env.FORCE;
+const mode = (process.env.MODE || '').trim();
+if (!['morning', 'reminder', 'results'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
+let now = madrid();
+
+if (!FORCE && TIMED[mode]) {
+  const t = TIMED[mode];
+  if (now.secs < t.at - EARLY || now.secs >= t.until) { console.log(`${mode}: no toca (${now.label} Madrid).`); process.exit(0); }
+  const wait = t.at - now.secs;
+  if (wait > 0) { console.log(`Esperando ${wait} s hasta la hora exacta…`); await new Promise(r => setTimeout(r, wait * 1000)); }
+  now = madrid();
+}
+if (!FORCE && mode === 'results' && (now.secs < H(10) || now.secs >= H(20) + 40 * 60)) {
+  console.log(`results: no toca (${now.label} Madrid).`); process.exit(0);
+}
+const date = now.date;
+console.log(`Modo: ${mode} · ${date} ${now.label} (Madrid)`);
+
+admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+webpush.setVapidDetails(`mailto:${process.env.VAPID_CONTACT}`, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+const db = admin.firestore();
+
+// Marca un aviso como enviado (una vez por día y clave). Devuelve false si ya lo estaba.
+async function claim(key) {
+  if (FORCE) return true;
+  const ref = db.doc('meta/push');
+  return db.runTransaction(async tx => {
+    const data = (await tx.get(ref)).data() || {};
+    if (data[key] === date) return false;
+    tx.set(ref, { [key]: date }, { merge: true });
+    return true;
+  });
+}
+
+// Votos de hoy de un grupo, contados por usuario
+// (los votos anteriores a un reinicio del máster no cuentan)
+async function votesByVoter(group) {
+  const reset = +((await db.doc(`groups/${group}`).get()).data()?.resetPreguntasAt || 0);
+  const snap = await db.collection(`groups/${group}/votes`).where('date', '==', date).get();
+  const n = {}; snap.forEach(d => { const v = d.data(); if ((v.at || 0) >= reset) n[v.voter] = (n[v.voter] || 0) + 1; });
+  return n;
+}
+
+const subs = (await db.collection('pushSubs').get()).docs.map(d => ({ ref: d.ref, uid: d.id, ...d.data() }));
+const groups = [...new Set(subs.map(s => s.group).filter(Boolean))];
+
+let ok = 0, skipped = 0, removed = 0, failed = 0;
+async function send(s, payload, ttl) {
+  try { await webpush.sendNotification(s.sub, JSON.stringify(payload), { TTL: ttl }); ok++; }
+  catch (e) {
+    if (e.statusCode === 404 || e.statusCode === 410) { await s.ref.delete(); removed++; }
+    else { failed++; console.error(s.uid, e.statusCode, e.body || e.message); }
+  }
+}
+
+if (mode === 'morning') {
+  if (await claim('morning')) await Promise.all(subs.map(s => send(s,
+    { title: 'BLACK LIST', body: '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?', url: './#galderak' }, 60 * 60 * 8)));
+  else console.log('El aviso de la mañana ya se envió hoy.');
+}
+
+if (mode === 'reminder') {
+  if (await claim('reminder')) {
+    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await votesByVoter(g)])));
+    await Promise.all(subs.map(s => {
+      const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
+      if (!left) { skipped++; return; }
+      return send(s, { title: 'BLACK LIST · últimos 5 minutos',
+        body: `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Los resultados salen a las 20:00.`,
+        url: './#galderak' }, 300);
+    }));
+  } else console.log('El recordatorio ya se envió hoy.');
+}
+
+if (mode === 'results') {
+  for (const g of groups) {
+    const members = (await db.collection(`groups/${g}/members`).get()).docs.map(d => d.id);
+    const counts = await votesByVoter(g);
+    const done = members.filter(m => (counts[m] || 0) >= 3).length;
+    const all = members.length > 0 && done === members.length;
+    const closed = all || now.secs >= H(20);
+    console.log(`Grupo ${g}: han votado ${done}/${members.length}${closed ? ' → resultados' : ''}`);
+    if (!closed || !(await claim(`results_${g}`))) continue;
+    const body = all && now.secs < H(20)
+      ? '¡Ya han votado todos! Ya están los resultados de hoy.'
+      : 'Ya están los resultados de hoy.';
+    await Promise.all(subs.filter(s => s.group === g).map(s =>
+      send(s, { title: 'BLACK LIST · resultados', body, url: './#galderak' }, 60 * 60 * 4)));
+  }
+}
+
+console.log(`Enviadas: ${ok} · Ya habían votado: ${skipped} · Caducadas borradas: ${removed} · Fallos: ${failed}`);
