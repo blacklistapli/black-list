@@ -88,6 +88,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--txt);color:#111;padding:10px 16px;border-radius:20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 [hidden]{display:none!important}
+main{overflow-x:hidden;touch-action:pan-y}
+.in-left{animation:inL .22s ease-out}.in-right{animation:inR .22s ease-out}
+@keyframes inL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes inR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.in-left,.in-right{animation:none}}
 </style>
 </head>
 <body>
@@ -438,8 +443,11 @@ const per2 = () => Math.max(5, parseInt(state.settings.per2) || DEFAULT_PER2);
 
 /* ======================= render ======================= */
 let view = location.hash === '#galderak' ? 'galderak' : 'motiboak';
-function setView(v) {
+function setView(v, dir) {
   view = v;
+  const el = $('#view-' + v);
+  el.classList.remove('in-left', 'in-right');
+  if (dir) { void el.offsetWidth; el.classList.add(dir === 'left' ? 'in-left' : 'in-right'); }
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $('#view-motiboak').hidden = v !== 'motiboak';
   $('#view-galderak').hidden = v !== 'galderak';
@@ -628,7 +636,26 @@ $('#btnDown').addEventListener('click', () => addEvent(-1));
 $('#dlgNew').addEventListener('close', stopRec);
 
 /* ======================= eventos de las vistas ======================= */
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.view !== view) setView(b.dataset.view, b.dataset.view === 'galderak' ? 'left' : 'right');
+}));
+// Deslizar con el dedo entre Motivos y Preguntas
+{
+  let sx = null, sy = 0, st = 0;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || document.querySelector('dialog[open]') || e.target.closest('select,input,textarea')
+        || t.clientX < 20 || t.clientX > innerWidth - 20) { sx = null; return; }  // bordes: gesto de "atrás" del sistema
+    sx = t.clientX; sy = t.clientY; st = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (sx === null || !store) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+    if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 700) return;
+    if (dx < 0 && view === 'motiboak') setView('galderak', 'left');
+    else if (dx > 0 && view === 'galderak') setView('motiboak', 'right');
+  }, { passive: true });
+}
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome') d.close(); }));
 $('#view-motiboak').addEventListener('click', e => { const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person); });
