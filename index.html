@@ -85,7 +85,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .chip.berdea{background:var(--berdea);color:#06210f}.chip.horia{background:var(--horia);color:#2b2100}.chip.beltza{background:#000;color:#eee;border:1px solid #444}
 .person-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .linkbtn{background:none;border:0;color:var(--mut);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:0}
-.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--txt);color:#111;padding:10px 16px;border-radius:20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:fixed;left:50%;top:calc(120px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--txt);color:#111;padding:10px 16px;border-radius:20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 [hidden]{display:none!important}
 /* chat */
@@ -104,6 +104,13 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .chatbar .send{flex:0 0 48px;height:44px;border-radius:22px;padding:0;font-size:20px}
 .sugg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .sugg button{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font:inherit;font-size:14px}
+.stk{width:140px;height:140px;object-fit:contain;display:block}
+.stkbtn{flex:0 0 44px;height:44px;border-radius:22px;padding:0;font-size:22px}
+.spanel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:38vh;overflow:auto;margin:0 0 8px;padding:4px}
+.spanel button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;aspect-ratio:1;position:relative}
+.spanel img{width:100%;height:100%;object-fit:contain}
+.spanel .add{font-size:13px;color:var(--mut);font-weight:700}
+.spanel .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;background:var(--danger);color:#fff;font-size:13px;line-height:22px;padding:0;border:0}
 .daysep{text-align:center;font-size:12px;color:var(--mut);margin:14px 0 10px}
 main{overflow-x:hidden;touch-action:pan-y}
 .in-left{animation:inL .22s ease-out}.in-right{animation:inR .22s ease-out}
@@ -168,7 +175,9 @@ main{overflow-x:hidden;touch-action:pan-y}
 <button class="fab" id="fab" aria-label="Nuevo motivo">🎤</button>
 <div class="chatbar" id="chatbar" hidden>
   <div class="sugg" id="chatSugg" hidden></div>
-  <div class="row"><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Escribe… usa @ para mencionar"></textarea><button class="btn pri send" id="chatSend" aria-label="Enviar">➤</button></div>
+  <div class="spanel" id="stkPanel" hidden></div>
+  <input type="file" id="stkFile" accept="image/*" multiple hidden>
+  <div class="row"><button class="btn stkbtn" id="stkToggle" aria-label="Stickers">🙂</button><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Mensaje · @ para mencionar"></textarea><button class="btn pri send" id="chatSend" aria-label="Enviar">➤</button></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -336,7 +345,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -417,6 +426,9 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
+    fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'stickers'), snap => {
+      const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.stickers = o; if (!first) cb();
+    }, err => console.error('stickers', err));
   }
   ref(coll, id) { return this.fs.doc(this.db, 'groups', this.g, coll, id); }
   async put(coll, id, data) { await this.fs.setDoc(this.ref(coll, id), data); }
@@ -507,6 +519,7 @@ function setView(v, dir) {
   VIEWS.forEach(x => { $('#view-' + x).hidden = x !== v; });
   $('#fab').hidden = v !== 'motiboak';
   $('#chatbar').hidden = v !== 'txat';
+  if (v !== 'txat') $('#stkPanel').hidden = true;
   history.replaceState(null, '', v === 'motiboak' ? '#' : '#' + v);
   if (v === 'txat') chatStick = true;
   if (v === 'galderak') store && store.ensureDay(today()).catch(console.error);
@@ -658,10 +671,14 @@ function renderChat() {
   for (const m of msgs) {
     const dl = dayLabel(m.at); if (dl !== lastDay) { html += `<div class="daysep">${esc(dl)}</div>`; lastDay = dl; }
     const mine = m.byUid === store.voter; const f = fmtMsg(m.text || '');
+    const st = m.sticker ? state.stickers[m.sticker] : null;
+    const content = m.sticker
+      ? (st ? `<img class="stk" src="${esc(st.data)}" alt="sticker" loading="lazy">` : `<div class="bubble muted">(sticker borrado)</div>`)
+      : `<div class="bubble">${f.html}</div>`;
     const hm = new Date(m.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     html += `<div class="msg ${mine ? 'mine' : ''} ${f.forMe && !mine ? 'forme' : ''}">
       <div class="mhead">${mine ? '' : `<b>${esc(m.by || '¿?')}</b>`}<span>${hm}</span>${isMaster() ? `<button class="linkbtn" data-delmsg="${esc(m.id)}">Borrar</button>` : ''}</div>
-      <div class="bubble">${f.html}</div></div>`;
+      ${content}</div>`;
   }
   box.innerHTML = html;
   if (atBottom) { requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight)); chatStick = false; }
@@ -675,13 +692,65 @@ function updateChatBadge() {
   const ment = unread.some(m => fmtMsg(m.text || '').forMe);
   b.hidden = !unread.length; b.textContent = ment ? '@' : (unread.length > 99 ? '99+' : unread.length);
 }
+async function sendSticker(id) {
+  try {
+    await store.put('messages', uid(), { sticker: id, by: me.name || '', byUid: store.voter, at: Date.now() });
+    $('#stkPanel').hidden = true; chatStick = true; renderChat();
+  } catch (e) { console.error(e); toast('No se pudo enviar'); }
+}
+let stkManage = false;
+function renderStickerPanel() {
+  const list = Object.entries(state.stickers).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  $('#stkPanel').innerHTML = `<button type="button" class="add" data-stkadd="1">＋ Añadir</button>` +
+    (isMaster() && list.length ? `<button type="button" class="add" data-stkmanage="1">${stkManage ? 'Listo' : 'Borrar…'}</button>` : '') +
+    list.map(([id, st]) => `<button type="button" data-stk="${esc(id)}"><img src="${esc(st.data)}" alt="" loading="lazy">${stkManage ? `<span class="x" data-stkdel="${esc(id)}">✕</span>` : ''}</button>`).join('');
+}
+$('#stkToggle').addEventListener('click', () => {
+  const p = $('#stkPanel'); p.hidden = !p.hidden; stkManage = false;
+  if (!p.hidden) { renderStickerPanel(); $('#chatSugg').hidden = true; }
+});
+$('#stkPanel').addEventListener('click', async e => {
+  const t = e.target.closest('[data-stkdel],[data-stkadd],[data-stkmanage],[data-stk]'); if (!t) return;
+  if (t.dataset.stkdel) {
+    if (isMaster() && await askConfirm('¿Borrar este sticker de la colección?')) { await store.del('stickers', t.dataset.stkdel); renderStickerPanel(); }
+  } else if (t.dataset.stkadd) $('#stkFile').click();
+  else if (t.dataset.stkmanage) { stkManage = !stkManage; renderStickerPanel(); }
+  else if (!stkManage) sendSticker(t.dataset.stk);
+});
+// Imagen → sticker: las pequeñas se guardan tal cual (conserva animación); las grandes se reducen a 320 px
+const readURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+async function fileToSticker(f) {
+  if (!f.type.startsWith('image/')) throw new Error('no es una imagen');
+  if (f.size <= 300 * 1024) return readURL(f);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; readURL(f).then(u => { i.src = u; }, rej); });
+  const k = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  let url = cv.toDataURL('image/webp', 0.85);
+  if (!url.startsWith('data:image/webp')) url = cv.toDataURL('image/png');
+  return url;
+}
+$('#stkFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  let ok = 0, bad = 0;
+  for (const f of files) {
+    try {
+      const data = await fileToSticker(f);
+      if (data.length > 900000) { bad++; continue; }
+      await store.put('stickers', uid(), { data, by: me.name || '', byUid: store.voter, at: Date.now() }); ok++;
+    } catch (err) { console.error(err); bad++; }
+  }
+  renderStickerPanel();
+  toast(`${ok} sticker${ok === 1 ? '' : 's'} añadido${ok === 1 ? '' : 's'}${bad ? ` · ${bad} no válido${bad === 1 ? '' : 's'}` : ''}`);
+});
+
 async function sendChat() {
   const inp = $('#chatInput'); const text = inp.value.trim();
   if (!text) return;
   $('#chatSend').disabled = true;
   try {
     await store.put('messages', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now() });
-    inp.value = ''; inp.style.height = ''; $('#chatSugg').hidden = true; chatStick = true; renderChat();
+    inp.value = ''; inp.style.height = ''; $('#chatSugg').hidden = true; $('#stkPanel').hidden = true; chatStick = true; renderChat();
   } catch (e) { console.error(e); toast('No se pudo enviar'); }
   finally { $('#chatSend').disabled = false; inp.focus(); }
 }
