@@ -1,6 +1,6 @@
 // Notificaciones de BLACK LIST. Lo ejecuta .github/workflows/daily-push.yml
 //   morning  → 10:00 Madrid: aviso de preguntas (solo a quien aún no ha votado; abren a las 8:00)
-//   reminder → 19:55 Madrid: recordatorio (solo a quien le falte alguna pregunta)
+//   reminder → 19:30 Madrid: recordatorio (solo a quien le falte alguna pregunta)
 //   results  → cada 15 min entre 8:00 y 20:40: si en un grupo ya han votado todos
 //              (o son las 20:00 o más tarde), avisa una sola vez de que están los resultados
 // GitHub programa en UTC: cada aviso se lanza en la hora UTC de invierno y en la de verano,
@@ -20,9 +20,9 @@ function madrid() {
 }
 const H = h => h * 3600;
 // GitHub suele retrasar los cron: morning y reminder arrancan antes y esperan a la hora exacta.
-const TIMED = { morning: { at: H(10), until: H(10.5) }, reminder: { at: H(19) + 55 * 60, until: H(20) } };
+const TIMED = { morning: { at: H(10), until: H(12) }, reminder: { at: H(19) + 30 * 60, until: H(20) } };
 const EARLY = 25 * 60;
-const FORCE = !!process.env.FORCE;
+const FORCE = process.env.FORCE === '1' || process.env.FORCE === 'true';
 const mode = (process.env.MODE || '').trim();
 if (!['morning', 'reminder', 'results'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
 let now = madrid();
@@ -98,7 +98,7 @@ if (mode === 'reminder') {
     await Promise.all(subs.map(s => {
       const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
       if (!left) { skipped++; return; }
-      return send(s, { title: 'BLACK LIST · últimos 5 minutos',
+      return send(s, { title: 'BLACK LIST · última media hora',
         body: `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Los resultados salen a las 20:00.`,
         url: './#galderak' }, 300);
     }));
@@ -107,9 +107,15 @@ if (mode === 'reminder') {
 
 if (mode === 'results') {
   for (const g of groups) {
-    const members = (await db.collection(`groups/${g}/members`).get()).docs.map(d => d.id);
+    // Activos en los últimos 3 días, agrupados por nombre (varios móviles de la misma persona cuentan como 1)
+    const cut = Date.now() - 3 * 864e5, by = {};
+    (await db.collection(`groups/${g}/members`).get()).docs.forEach(d => {
+      const v = d.data(); if ((v.at || 0) < cut) return;
+      const k = (v.name || d.id).trim().toLowerCase(); (by[k] = by[k] || []).push(d.id);
+    });
+    const members = Object.values(by);
     const counts = await votesByVoter(g);
-    const done = members.filter(m => (counts[m] || 0) >= 3).length;
+    const done = members.filter(ids => ids.some(m => (counts[m] || 0) >= 3)).length;
     const all = members.length > 0 && done === members.length;
     const closed = all || now.secs >= H(20);
     console.log(`Grupo ${g}: han votado ${done}/${members.length}${closed ? ' → resultados' : ''}`);

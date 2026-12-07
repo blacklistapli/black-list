@@ -186,7 +186,7 @@ main{overflow-x:hidden;touch-action:pan-y}
     <div class="row"><input id="newPersonName" placeholder="Nombre" maxlength="40"><button class="btn sm pri" id="btnAddPerson" style="flex:0 0 auto">Añadir</button></div>
     <div id="peopleList"></div>
     <label>Usuarios que votan</label>
-    <p class="muted" style="margin:0 0 4px">Cada móvil que entra al grupo. Los resultados salen antes de hora cuando han votado todos, así que quita los que ya no se usen.</p>
+    <p class="muted" style="margin:0 0 4px">Cada móvil que entra al grupo. Quien no abre la app en 3 días deja de contar para «han votado todos», y varios móviles con el mismo nombre cuentan como una persona.</p>
     <div id="memberList"></div>
     <label for="setPer2">Puntos por lista en el ámbito de preguntas</label>
     <input id="setPer2" type="number" min="5" max="500" step="1">
@@ -267,9 +267,20 @@ const hourPhase = () => { const h = madridNow().h; return h < OPEN_H ? 'antes' :
 const resetAt = k => +(state.settings[k] || 0);
 const validVotes = () => Object.values(state.votes).filter(v => (v.at || 0) >= resetAt('resetPreguntasAt'));
 const voteOf = id => { const v = state.votes[id]; return v && (v.at || 0) >= resetAt('resetPreguntasAt') ? v : undefined; };
-const memberIds = () => Object.keys(state.members);
-const votersDone = date => memberIds().filter(m => [0, 1, 2].every(q => voteOf(`${date}_${q}_${m}`)));
-const allVoted = date => memberIds().length > 0 && votersDone(date).length === memberIds().length;
+// Usuarios que cuentan para "han votado todos": los que han abierto la app en los últimos 3 días,
+// agrupados por nombre (la misma persona con 2 móviles, o Safari + app instalada en iPhone, cuenta como 1)
+const ACTIVE_MS = 3 * 864e5;
+const voterGroups = () => {
+  const cut = Date.now() - ACTIVE_MS, by = {};
+  for (const [id, m] of Object.entries(state.members)) {
+    if ((m.at || 0) < cut) continue;
+    const k = (m.name || id).trim().toLowerCase();
+    (by[k] = by[k] || []).push(id);
+  }
+  return Object.values(by);
+};
+const votersDone = date => voterGroups().filter(ids => ids.some(m => [0, 1, 2].every(q => voteOf(`${date}_${q}_${m}`))));
+const allVoted = date => { const n = voterGroups().length; return n > 0 && votersDone(date).length === n; };
 // La votación se cierra a las 20:00 o antes, en cuanto han votado todos
 const phase = () => { const p = hourPhase(); return p === 'abierta' && allVoted(today()) ? 'cerrada' : p; };
 const ls = {
@@ -406,18 +417,32 @@ const isMaster = () => !!store && (SHARED ? state.settings.owner === store.voter
 let store = null;
 
 /* ======================= cálculos ======================= */
-const activePeople = () => Object.entries(state.people).filter(([, p]) => !p.removed)
-  .map(([id, p]) => ({ id, ...p })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+// Personas con el mismo nombre se fusionan en una (la más antigua): sus motivos y votos se suman
+const normName = n => (n || '').trim().toLowerCase();
+function canonMap() {
+  const best = {};
+  for (const [id, p] of Object.entries(state.people)) {
+    if (p.removed) continue;
+    const k = normName(p.name);
+    if (!best[k] || (p.at || 0) < (state.people[best[k]].at || 0)) best[k] = id;
+  }
+  const map = {};
+  for (const [id, p] of Object.entries(state.people)) map[id] = best[normName(p.name)] || id;
+  return map;
+}
+const activePeople = () => { const cm = canonMap(); return Object.entries(state.people).filter(([id, p]) => !p.removed && cm[id] === id)
+  .map(([id, p]) => ({ id, ...p })).sort((a, b) => a.name.localeCompare(b.name, 'es')); }
 function listPos(points, per) {
   const i = Math.min(2, Math.floor(points / per));
   return { i, inList: points - i * per };
 }
 function calcMotivos() {
   const per = {};
+  const cm = canonMap();
   for (const [id] of Object.entries(state.people)) per[id] = { p: 0, hist: [] };
   const evs = Object.entries(state.events).map(([id, e]) => ({ id, ...e })).filter(e => e.at >= resetAt('resetMotivosAt')).sort((a, b) => a.at - b.at);
   for (const e of evs) {
-    const x = per[e.personId]; if (!x) continue;
+    const x = per[cm[e.personId] || e.personId]; if (!x) continue;
     const before = x.p; x.p = Math.max(0, before + e.delta);
     x.hist.push({ ...e, before, after: x.p });
   }
@@ -425,7 +450,8 @@ function calcMotivos() {
 }
 function dayTally(date) {
   const t = {};
-  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) t[v.personId] = (t[v.personId] || 0) + 1;
+  const cm = canonMap();
+  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; t[k] = (t[k] || 0) + 1; }
   const arr = Object.entries(t).map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n);
   // ranking con empates: mismo nº de votos = mismo puesto
   let rank = 0;
@@ -511,12 +537,12 @@ function renderPreguntas() {
     html += `<div class="card"><h3>Preguntas de hoy</h3>` + day.qs.map((q, i) => {
       const myVote = voteOf(`${t}_${i}_${voter}`);
       const opts = (myVote ? '' : `<option value="">Elige a alguien…</option>`) + people.map(p =>
-        `<option value="${esc(p.id)}" ${myVote && myVote.personId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+        `<option value="${esc(p.id)}" ${myVote && (canonMap()[myVote.personId] || myVote.personId) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
       return `<div style="${i ? 'margin-top:16px;padding-top:14px;border-top:1px solid var(--line)' : ''}">
         <p class="q">${i + 1}. ${esc(q)}</p>
         <select data-vote="${i}">${opts}</select>
         <p class="ok" ${myVote ? '' : 'hidden'}>✓ Votado</p></div>`;
-    }).join('') + `<p class="muted" style="margin-top:14px">🔒 Votación secreta. Han votado ${votersDone(t).length} de ${memberIds().length}. Los resultados salen cuando hayan votado todos, o a las ${CLOSE_H}:00 como tarde.</p></div>`;
+    }).join('') + `<p class="muted" style="margin-top:14px">🔒 Votación secreta. Han votado ${votersDone(t).length} de ${voterGroups().length}. Los resultados salen cuando hayan votado todos, o a las ${CLOSE_H}:00 como tarde.</p></div>`;
     if (validVotes().some(v => v.date === prevDay(t))) html += resultsCard('Resultados de ayer', prevDay(t));
   }
 
@@ -666,6 +692,7 @@ $('#view-galderak').addEventListener('change', async e => {
   try {
     if (!e.target.value) { toast('Elige a alguien: el voto no se puede dejar en blanco'); render(); return; }
     await store.put('votes', id, { date: t, q: +q, voter: store.voter, personId: e.target.value, at: Date.now() });
+    store.saveMember().catch(() => {});
   } catch (err) { toast('No se pudo votar'); console.error(err); }
 });
 $('#view-galderak').addEventListener('click', async e => {
