@@ -88,6 +88,23 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--txt);color:#111;padding:10px 16px;border-radius:20px;font-weight:700;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 [hidden]{display:none!important}
+/* chat */
+#view-txat{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.msg{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 10px}
+.msg.mine{align-items:flex-end}
+.bubble{max-width:82%;background:var(--card);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.mine .bubble{background:#2b3340;border-radius:14px 14px 4px 14px}
+.msg.forme .bubble{border-color:var(--horia);box-shadow:0 0 0 1px var(--horia) inset}
+.mhead{font-size:12px;color:var(--mut);margin:0 4px 3px;display:flex;gap:8px;align-items:center}
+.mhead b{color:var(--txt)}
+.ment{color:var(--horia);font-weight:800}
+.chatbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+.chatbar .row{align-items:flex-end}
+.chatbar textarea{min-height:44px;max-height:120px;padding:10px 12px;border-radius:22px;resize:none}
+.chatbar .send{flex:0 0 48px;height:44px;border-radius:22px;padding:0;font-size:20px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.sugg button{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font:inherit;font-size:14px}
+.daysep{text-align:center;font-size:12px;color:var(--mut);margin:14px 0 10px}
 main{overflow-x:hidden;touch-action:pan-y}
 .in-left{animation:inL .22s ease-out}.in-right{animation:inR .22s ease-out}
 @keyframes inL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
@@ -137,6 +154,7 @@ main{overflow-x:hidden;touch-action:pan-y}
   <div class="tabs">
     <button class="tab on" data-view="motiboak">Motivos</button>
     <button class="tab" data-view="galderak">Preguntas <span class="badge" id="qBadge" hidden></span></button>
+    <button class="tab" data-view="txat">Chat <span class="badge" id="cBadge" hidden></span></button>
   </div>
   <p class="mode" id="modeInfo"></p>
 </header>
@@ -144,9 +162,14 @@ main{overflow-x:hidden;touch-action:pan-y}
 <main>
   <div id="view-motiboak"></div>
   <div id="view-galderak" hidden></div>
+  <div id="view-txat" hidden></div>
 </main>
 
 <button class="fab" id="fab" aria-label="Nuevo motivo">🎤</button>
+<div class="chatbar" id="chatbar" hidden>
+  <div class="sugg" id="chatSugg" hidden></div>
+  <div class="row"><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Escribe… usa @ para mencionar"></textarea><button class="btn pri send" id="chatSend" aria-label="Enviar">➤</button></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <!-- Nuevo motivo -->
@@ -313,7 +336,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -390,6 +413,10 @@ class FireStore {
       }, err => { console.error(coll, err); toast('Error de conexión: ' + err.code); });
     }
     fs.onSnapshot(fs.doc(this.db, 'groups', this.g), snap => { state.settings = snap.data() || {}; fire('settings'); });
+    // Chat: últimos 300 mensajes, sin bloquear el resto de la app si falla
+    fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
+      const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
+    }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
   }
   ref(coll, id) { return this.fs.doc(this.db, 'groups', this.g, coll, id); }
   async put(coll, id, data) { await this.fs.setDoc(this.ref(coll, id), data); }
@@ -468,17 +495,20 @@ function calcPreguntas() {
 const per2 = () => Math.max(5, parseInt(state.settings.per2) || DEFAULT_PER2);
 
 /* ======================= render ======================= */
-let view = location.hash === '#galderak' ? 'galderak' : 'motiboak';
+const VIEWS = ['motiboak', 'galderak', 'txat'];
+let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'motiboak';
+let chatError = '';
 function setView(v, dir) {
   view = v;
   const el = $('#view-' + v);
   el.classList.remove('in-left', 'in-right');
   if (dir) { void el.offsetWidth; el.classList.add(dir === 'left' ? 'in-left' : 'in-right'); }
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  $('#view-motiboak').hidden = v !== 'motiboak';
-  $('#view-galderak').hidden = v !== 'galderak';
+  VIEWS.forEach(x => { $('#view-' + x).hidden = x !== v; });
   $('#fab').hidden = v !== 'motiboak';
-  history.replaceState(null, '', v === 'galderak' ? '#galderak' : '#');
+  $('#chatbar').hidden = v !== 'txat';
+  history.replaceState(null, '', v === 'motiboak' ? '#' : '#' + v);
+  if (v === 'txat') chatStick = true;
   if (v === 'galderak') store && store.ensureDay(today()).catch(console.error);
   render();
 }
@@ -579,11 +609,108 @@ function render() {
   if (!store) return;
   const keepQ = $('#newQ') ? $('#newQ').value : '';
   if (view === 'motiboak') $('#view-motiboak').innerHTML = renderMotivos();
-  else { $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ; }
-  updateBadge();
+  else if (view === 'galderak') { $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ; }
+  else renderChat();
+  updateBadge(); updateChatBadge();
   if ($('#dlgHist').open && openHist) showHist(openHist);
   if ($('#dlgSettings').open) { renderPeopleList(); renderMemberList(); }
 }
+
+/* ======================= chat ======================= */
+let chatStick = true;
+const mentionNames = () => {
+  const set = new Map();
+  for (const p of activePeople()) set.set(normName(p.name), p.name.trim());
+  for (const m of Object.values(state.members)) if (m.name) set.set(normName(m.name), m.name.trim());
+  return [...set.values()].sort((a, b) => b.length - a.length);
+};
+// Resalta @Nombre (nombres conocidos, el más largo primero) y dice si menciona al usuario actual
+function fmtMsg(text) {
+  const names = mentionNames(); const mine = normName(me.name);
+  let out = '', i = 0, forMe = false;
+  while (i < text.length) {
+    if (text[i] === '@') {
+      const rest = text.slice(i + 1).toLowerCase();
+      const hit = names.find(n => rest.startsWith(n.toLowerCase()) && !/[\p{L}\p{N}]/u.test(rest.charAt(n.length)));
+      if (hit) {
+        if (normName(hit) === mine) forMe = true;
+        out += `<span class="ment">@${esc(text.substr(i + 1, hit.length))}</span>`; i += hit.length + 1; continue;
+      }
+      if (/^(todos|all)(?![\p{L}\p{N}])/u.test(rest)) { forMe = true; out += `<span class="ment">@${esc(text.substr(i + 1, rest.match(/^(todos|all)/)[0].length))}</span>`; i += rest.match(/^(todos|all)/)[0].length + 1; continue; }
+    }
+    out += esc(text[i]); i++;
+  }
+  return { html: out, forMe };
+}
+const sortedMsgs = () => Object.entries(state.messages).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.at - b.at);
+const dayLabel = ms => {
+  const d = new Date(ms), n = new Date(), y = new Date(); y.setDate(n.getDate() - 1);
+  if (dkey(d) === dkey(n)) return 'Hoy'; if (dkey(d) === dkey(y)) return 'Ayer';
+  return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+};
+function renderChat() {
+  const box = $('#view-txat');
+  const atBottom = chatStick || (innerHeight + scrollY >= document.body.scrollHeight - 80);
+  if (chatError) { box.innerHTML = `<div class="card"><p>El chat no está disponible.</p><p class="muted">${chatError === 'permission-denied' ? 'Falta actualizar las reglas de Firestore.' : 'Error: ' + esc(chatError)}</p></div>`; return; }
+  const msgs = sortedMsgs();
+  if (!msgs.length) { box.innerHTML = `<div class="card"><p class="muted">Todavía no hay mensajes. Escribe el primero; usa @ para mencionar a alguien (o @todos).</p></div>`; return; }
+  let html = '', lastDay = '';
+  for (const m of msgs) {
+    const dl = dayLabel(m.at); if (dl !== lastDay) { html += `<div class="daysep">${esc(dl)}</div>`; lastDay = dl; }
+    const mine = m.byUid === store.voter; const f = fmtMsg(m.text || '');
+    const hm = new Date(m.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    html += `<div class="msg ${mine ? 'mine' : ''} ${f.forMe && !mine ? 'forme' : ''}">
+      <div class="mhead">${mine ? '' : `<b>${esc(m.by || '¿?')}</b>`}<span>${hm}</span>${isMaster() ? `<button class="linkbtn" data-delmsg="${esc(m.id)}">Borrar</button>` : ''}</div>
+      <div class="bubble">${f.html}</div></div>`;
+  }
+  box.innerHTML = html;
+  if (atBottom) { requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight)); chatStick = false; }
+  ls.set('lb_chat_read', Date.now());
+}
+function updateChatBadge() {
+  const b = $('#cBadge');
+  if (!store || view === 'txat') { b.hidden = true; if (store && view === 'txat') ls.set('lb_chat_read', Date.now()); return; }
+  const last = ls.get('lb_chat_read', 0);
+  const unread = sortedMsgs().filter(m => m.at > last && m.byUid !== store.voter);
+  const ment = unread.some(m => fmtMsg(m.text || '').forMe);
+  b.hidden = !unread.length; b.textContent = ment ? '@' : (unread.length > 99 ? '99+' : unread.length);
+}
+async function sendChat() {
+  const inp = $('#chatInput'); const text = inp.value.trim();
+  if (!text) return;
+  $('#chatSend').disabled = true;
+  try {
+    await store.put('messages', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now() });
+    inp.value = ''; inp.style.height = ''; $('#chatSugg').hidden = true; chatStick = true; renderChat();
+  } catch (e) { console.error(e); toast('No se pudo enviar'); }
+  finally { $('#chatSend').disabled = false; inp.focus(); }
+}
+$('#chatSend').addEventListener('click', sendChat);
+$('#chatInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); sendChat(); } });
+$('#chatInput').addEventListener('input', () => {
+  const inp = $('#chatInput');
+  inp.style.height = ''; inp.style.height = Math.min(120, inp.scrollHeight) + 'px';
+  const before = inp.value.slice(0, inp.selectionStart);
+  const mt = before.match(/(^|\s)@([^\s@]*)$/);
+  const box = $('#chatSugg');
+  if (!mt) { box.hidden = true; return; }
+  const q = mt[2].toLowerCase();
+  const opts = ['todos', ...mentionNames().filter(n => normName(n) !== normName(me.name))]
+    .filter(n => n.toLowerCase().startsWith(q)).slice(0, 8);
+  box.innerHTML = opts.map(n => `<button type="button" data-ment="${esc(n)}">@${esc(n)}</button>`).join('');
+  box.hidden = !opts.length;
+});
+$('#chatSugg').addEventListener('click', e => {
+  const n = e.target.dataset.ment; if (!n) return;
+  const inp = $('#chatInput'); const pos = inp.selectionStart;
+  const before = inp.value.slice(0, pos).replace(/@([^\s@]*)$/, '@' + n + ' ');
+  inp.value = before + inp.value.slice(pos); inp.focus(); inp.setSelectionRange(before.length, before.length);
+  $('#chatSugg').hidden = true;
+});
+$('#view-txat').addEventListener('click', async e => {
+  const id = e.target.dataset.delmsg; if (!id || !isMaster()) return;
+  if (await askConfirm('¿Borrar este mensaje?')) { await store.del('messages', id); toast('Mensaje borrado'); }
+});
 
 /* ======================= historial ======================= */
 let openHist = null;
@@ -663,9 +790,9 @@ $('#dlgNew').addEventListener('close', stopRec);
 
 /* ======================= eventos de las vistas ======================= */
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-  if (b.dataset.view !== view) setView(b.dataset.view, b.dataset.view === 'galderak' ? 'left' : 'right');
+  if (b.dataset.view !== view) setView(b.dataset.view, VIEWS.indexOf(b.dataset.view) > VIEWS.indexOf(view) ? 'left' : 'right');
 }));
-// Deslizar con el dedo entre Motivos y Preguntas
+// Deslizar con el dedo entre Motivos, Preguntas y Chat
 {
   let sx = null, sy = 0, st = 0;
   document.addEventListener('touchstart', e => {
@@ -678,8 +805,9 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
     if (sx === null || !store) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 700) return;
-    if (dx < 0 && view === 'motiboak') setView('galderak', 'left');
-    else if (dx > 0 && view === 'galderak') setView('motiboak', 'right');
+    const i = VIEWS.indexOf(view);
+    if (dx < 0 && i < VIEWS.length - 1) setView(VIEWS[i + 1], 'left');
+    else if (dx > 0 && i > 0) setView(VIEWS[i - 1], 'right');
   }, { passive: true });
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
