@@ -378,6 +378,7 @@ class LocalStore {
   async del(coll, id) { delete state[coll][id]; this.save(); this.cb(); }
   async setSettings(data) { state.settings = Object.assign({}, state.settings, data); this.save(); this.cb(); }
   async saveMember() { state.members[me.id] = { name: me.name, at: Date.now() }; }
+  async markChatRead() {}
   async ensureDay(date) { if (!state.days[date]) await this.put('days', date, { qs: pickQuestions(date, 'demo') }); }
 }
 
@@ -444,6 +445,7 @@ class FireStore {
     });
   }
   async saveMember() { await this.fs.setDoc(this.ref('members', this.voter), { name: me.name, at: Date.now() }, { merge: true }); }
+  async markChatRead() { await this.fs.setDoc(this.ref('members', this.voter), { chatReadAt: Date.now() }, { merge: true }); }
   async savePushSub(sub) {
     await this.fs.setDoc(this.fs.doc(this.db, 'pushSubs', this.voter),
       { group: this.g, sub: JSON.parse(JSON.stringify(sub)), at: Date.now() });
@@ -683,6 +685,8 @@ function renderChat() {
   box.innerHTML = html;
   if (atBottom) { requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight)); chatStick = false; }
   ls.set('lb_chat_read', Date.now());
+  // Avisa al servidor de que has leído el chat (para no mandarte el resumen); como mucho una vez por minuto
+  if (Date.now() - (renderChat.lastMark || 0) > 60000) { renderChat.lastMark = Date.now(); store.markChatRead().catch(() => {}); }
 }
 function updateChatBadge() {
   const b = $('#cBadge');

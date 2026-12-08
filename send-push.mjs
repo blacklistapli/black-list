@@ -1,6 +1,7 @@
 // Notificaciones de BLACK LIST. Lo ejecuta .github/workflows/daily-push.yml
 //   morning  → 10:00 Madrid: aviso de preguntas (solo a quien aún no ha votado; abren a las 8:00)
 //   reminder → 19:30 Madrid: recordatorio (solo a quien le falte alguna pregunta)
+//   chat     → cada 3 h (9-21 h): resumen de mensajes sin leer, destacando menciones
 //   results  → cada 15 min entre 8:00 y 20:40: si en un grupo ya han votado todos
 //              (o son las 20:00 o más tarde), avisa una sola vez de que están los resultados
 // GitHub programa en UTC: cada aviso se lanza en la hora UTC de invierno y en la de verano,
@@ -24,7 +25,7 @@ const TIMED = { morning: { at: H(10), until: H(12) }, reminder: { at: H(19) + 30
 const EARLY = 25 * 60;
 const FORCE = process.env.FORCE === '1' || process.env.FORCE === 'true';
 const mode = (process.env.MODE || '').trim();
-if (!['morning', 'reminder', 'results'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
+if (!['morning', 'reminder', 'results', 'chat'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
 let now = madrid();
 
 if (!FORCE && TIMED[mode]) {
@@ -125,6 +126,36 @@ if (mode === 'results') {
       : 'Ya están los resultados de hoy.';
     await Promise.all(subs.filter(s => s.group === g).map(s =>
       send(s, { title: 'BLACK LIST · resultados', body, url: './#galderak' }, 60 * 60 * 4)));
+  }
+}
+
+if (mode === 'chat') {
+  const since = Date.now() - 24 * 3600e3;   // solo mensajes de las últimas 24 h
+  const clip = (t, n = 80) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+  for (const g of groups) {
+    const msgs = (await db.collection(`groups/${g}/messages`).where('at', '>=', since).get()).docs.map(d => d.data());
+    if (!msgs.length) continue;
+    const members = Object.fromEntries((await db.collection(`groups/${g}/members`).get()).docs.map(d => [d.id, d.data()]));
+    for (const s of subs.filter(x => x.group === g)) {
+      const me = members[s.uid] || {};
+      const from = Math.max(s.chatNotifiedAt || 0, me.chatReadAt || 0, since);
+      const fresh = msgs.filter(x => x.at > from && x.byUid !== s.uid).sort((a, b) => a.at - b.at);
+      if (!fresh.length) { skipped++; continue; }
+      const myName = (me.name || '').trim().toLowerCase();
+      const mentions = t => {
+        const low = (t || '').toLowerCase();
+        const hit = w => { let i = low.indexOf('@' + w); while (i >= 0) { const c = low.charAt(i + 1 + w.length); if (!c || !/[\p{L}\p{N}]/u.test(c)) return true; i = low.indexOf('@' + w, i + 1); } return false; };
+        return (myName && hit(myName)) || hit('todos') || hit('all');
+      };
+      const ment = fresh.filter(x => typeof x.text === 'string' && mentions(x.text));
+      const n = fresh.length;
+      const who = [...new Set(fresh.map(x => x.by).filter(Boolean))].slice(0, 3).join(', ');
+      const body = ment.length
+        ? `${ment[ment.length - 1].by || 'Alguien'} te ha mencionado: «${clip(ment[ment.length - 1].text)}»${n > 1 ? ` · ${n} mensajes nuevos` : ''}`
+        : `${n} mensaje${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'} en el chat${who ? ` (${who})` : ''}`;
+      await send(s, { title: ment.length ? 'BLACK LIST · te han mencionado' : 'BLACK LIST · chat', body, url: './#txat' }, 60 * 60 * 3);
+      await s.ref.update({ chatNotifiedAt: Date.now() });
+    }
   }
 }
 
