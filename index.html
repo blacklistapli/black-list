@@ -568,8 +568,12 @@ const CARDS = {
   inmunidad: { e: '🛡️', n: 'Inmunidad', d: c => `Durante ${c.days || 2} días no te suma nada en Motivos.`, target: null },
   intercambio: { e: '🔄', n: 'Intercambio', d: () => 'Cambia tus puntos de Motivos con los de quien elijas.', target: 'others' },
   juez: { e: '👑', n: 'Juez por un día', d: () => 'Durante 24 h tus mazazos valen doble.', target: null },
-  caos: { e: '🌪️', n: 'Caos', d: () => 'Lánzala: +1 en Motivos a alguien al azar del grupo.', target: null }
+  caos: { e: '🌪️', n: 'Caos', d: () => 'Lánzala: +1 en Motivos a alguien al azar del grupo.', target: null },
+  votodoble: { e: '🗳️', n: 'Voto doble', d: () => 'Úsala un día de preguntas: tus votos de hoy cuentan por dos.', target: null, qday: true },
+  comodin: { e: '🎰', n: 'Comodín', d: () => '+3 puntos para ti en Preguntas.', target: null },
+  anular: { e: '🙈', n: 'Voto anulado', d: () => 'Úsala un día de preguntas: elige a alguien y hoy sus votos no cuentan.', target: 'others', qday: true }
 };
+const SECRET_CARDS = ['inmunidad', 'juez'];   // se destapan solas cuando entran en juego
 // Efectos de las cartas usadas: operaciones de puntos, inmunidades y jueces
 function cardEffects() {
   const ops = [], immune = {}, judge = [];
@@ -624,7 +628,7 @@ function calcMotivos() {
   for (const e of evs) {
     if (e.swap) {
       const [a, b] = e.swap, A = per[a], B = per[b]; if (!A || !B || a === b) continue;
-      if (isImmune(fx, b, e.at)) { A.hist.push({ ...e, personId: a, delta: 0, before: A.p, after: A.p, blocked: true }); continue; }
+      if (isImmune(fx, b, e.at)) { A.hist.push({ ...e, personId: a, delta: 0, before: A.p, after: A.p, blocked: true }); B.hist.push({ ...e, personId: b, delta: 0, before: B.p, after: B.p, blocked: true }); continue; }
       const pa = A.p, pb = B.p; A.p = pb; B.p = pa;
       A.hist.push({ ...e, personId: a, delta: pb - pa, before: pa, after: pb });
       B.hist.push({ ...e, personId: b, delta: pa - pb, before: pb, after: pa });
@@ -638,10 +642,24 @@ function calcMotivos() {
   }
   return per;
 }
+// Peso de un voto: 0 si alguien le anuló los votos ese día, 2 con voto doble, 1 normal
+function voteWeights() {
+  const dbl = [], anul = [];
+  for (const c of Object.values(state.cards)) {
+    if (!c.used || !c.usedDate || (c.usedAt || 0) < resetAt('resetPreguntasAt')) continue;
+    if (c.type === 'votodoble') dbl.push({ date: c.usedDate, uids: c.toUids || [] });
+    if (c.type === 'anular' && c.targetPersonId) anul.push({ date: c.usedDate, pid: c.targetPersonId });
+  }
+  return v => {
+    if (anul.some(a => a.date === v.date && personOfName((state.members[v.voter] || {}).name) === a.pid)) return 0;
+    return dbl.some(d => d.date === v.date && d.uids.includes(v.voter)) ? 2 : 1;
+  };
+}
 function voteTally(date) {
   const t = {};
   const cm = canonMap();
-  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; t[k] = (t[k] || 0) + 1; }
+  const w = voteWeights();
+  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; const n = w(v); if (n) t[k] = (t[k] || 0) + n; }
   const arr = Object.entries(t).map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n);
   // ranking con empates: mismo nº de votos = mismo puesto
   let rank = 0;
@@ -668,7 +686,8 @@ function gameTally(date) {
 function invertedTally(date) {
   const cm = canonMap(); const t = {}; let any = false;
   for (const p of activePeople()) t[p.id] = 0;
-  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; if (k in t) { t[k]++; any = true; } }
+  const w = voteWeights();
+  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; const n = w(v); if (k in t && n) { t[k] += n; any = true; } }
   if (!any) return [];
   return rankAndAward(Object.entries(t).map(([id, n]) => ({ id, n })), 'low').map(x => ({ ...x, label: `${x.n} voto${x.n === 1 ? '' : 's'}` }));
 }
@@ -684,6 +703,9 @@ function calcPreguntas() {
   const dates = [...new Set([...validVotes().map(v => v.date), ...Object.values(state.scores).map(x => x.date)])]
     .filter(d => d && (d < t || (closedToday && d === t)));
   for (const d of dates) for (const x of dayTally(d)) total[x.id] = (total[x.id] || 0) + x.pts;
+  for (const c of Object.values(state.cards)) if (c.type === 'comodin' && c.used && (c.usedAt || 0) >= resetAt('resetPreguntasAt')) {
+    const pid = personOfName(c.toName); if (pid) total[pid] = (total[pid] || 0) + 3;
+  }
   return total;
 }
 const per2 = () => Math.max(5, parseInt(state.settings.per2) || DEFAULT_PER2);
@@ -757,7 +779,13 @@ async function toggleGavel(evId) {
   try {
     if (state.gavels[id]) { toast('Ya has dado tu mazazo a este motivo'); return; }
     if (!await askConfirm('¿Dar un mazazo? No se puede quitar. Cada 3 mazazos, +1 punto.')) return;
-    await store.put('gavels', id, { eventId: evId, uid: store.voter, at: Date.now() }); toast('¡Mazazo!');
+    const j = judgeNowForMe();
+    const firstAsJudge = j && !Object.values(state.gavels).some(g => j.uids.includes(g.uid) && g.at >= j.from && g.at < j.to);
+    await store.put('gavels', id, { eventId: evId, uid: store.voter, at: Date.now() });
+    const ev = state.events[evId]; const owner = ev ? (canonMap()[ev.personId] || ev.personId) : null;
+    if (firstAsJudge) say(`👑 ¡${me.name} es juez por un día! Sus mazazos valen doble hasta ${new Date(j.to).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.`);
+    if (owner && immuneNow(owner)) { toast(`🛡️ ¡${pname(owner)} es inmune! El mazazo no suma.`); say(`🛡️ ¡Sorpresa! @${pname(owner)} tiene inmunidad: el mazazo de ${me.name} no suma.`); }
+    else toast(j ? '👑 ¡Mazazo doble!' : '¡Mazazo!');
   } catch (e) { console.error(e); toast('No se pudo dar el mazazo'); }
 }
 async function toggleReact(evId, k) {
@@ -770,7 +798,7 @@ async function toggleReact(evId, k) {
 
 function renderMotivos() {
   const calc = calcMotivos(); const people = activePeople();
-  const fxNow = activeEffects();
+  const fxNow = activeEffects(calc);
   if (!people.length) return isMaster()
     ? `<div class="card"><p>No hay personas todavía.</p><button class="btn pri" onclick="document.getElementById('btnSettings').click()">Añadir personas</button></div>`
     : `<div class="card"><p>El máster todavía no ha añadido personas.</p></div>`;
@@ -1182,12 +1210,20 @@ function gameCard(t) {
 }
 
 /* ======================= cartas del destino ======================= */
-function activeEffects() {
+// Inmunidad y juez son secretos: solo se muestran (🛡️ 👑) cuando ya se han destapado
+function activeEffects(calc) {
   const now = Date.now(), fx = cardEffects(), immune = {}, judge = {};
-  for (const [pid, ws] of Object.entries(fx.immune)) if (ws.some(([a, b]) => now >= a && now < b)) immune[pid] = true;
-  for (const j of fx.judge) if (now >= j.from && now < j.to && j.holder) judge[j.holder] = true;
+  calc = calc || calcMotivos();
+  for (const [pid, ws] of Object.entries(fx.immune)) for (const [a, b] of ws)
+    if (now >= a && now < b && ((calc[pid] || {}).hist || []).some(h => h.blocked && h.at >= a && h.at < b)) immune[pid] = true;
+  for (const j of fx.judge) if (now >= j.from && now < j.to && j.holder &&
+    Object.values(state.gavels).some(g => j.uids.includes(g.uid) && g.at >= j.from && g.at < j.to)) judge[j.holder] = true;
   return { immune, judge };
 }
+// ¿Esta persona es inmune ahora mismo? (aunque no se haya destapado)
+const immuneNow = pid => isImmune(cardEffects(), pid, Date.now());
+function judgeNowForMe() { const now = Date.now(); return cardEffects().judge.find(j => j.uids.includes(store.voter) && now >= j.from && now < j.to); }
+const say = text => store.put('messages', uid(), { text: '@todos ' + text, by: 'BLACK LIST', byUid: store.voter, at: Date.now() }).catch(() => {});
 const myCards = () => Object.entries(state.cards).filter(([, c]) => !c.used && Date.now() < (c.expiresAt || 0) && (c.toUids || []).includes(store.voter));
 function cardBanner() {
   const now = Date.now();
@@ -1200,31 +1236,37 @@ function cardBanner() {
       <p class="muted" style="margin:0 0 10px">${esc(C.d(c))} Caduca en ${h} h.</p>
       <button class="btn pri" style="width:100%" data-usecard="${esc(id)}">Usar carta</button></div>`; }).join('');
   // última carta del grupo (de otro), si es reciente
-  const recent = Object.values(state.cards).filter(c => !(c.toUids || []).includes(store.voter) && now - (c.usedAt || c.at) < DAY).sort((a, b) => (b.usedAt || b.at) - (a.usedAt || a.at))[0];
+  const recent = Object.values(state.cards).filter(c => !(c.toUids || []).includes(store.voter) && now - (c.usedAt || c.at) < DAY
+    && !(c.used && SECRET_CARDS.includes(c.type))).sort((a, b) => (b.usedAt || b.at) - (a.usedAt || a.at))[0];
   if (recent && !mine.length) { const C = CARDS[recent.type] || { e: '🎲', n: recent.type };
-    html += `<div class="card" style="padding:10px 14px"><span class="muted">🎲 ${esc(recent.toName)} ${recent.used ? `ha usado ${C.e} ${esc(C.n)}${recent.targetPersonId && recent.type !== 'caos' ? ' con ' + esc(pname(recent.targetPersonId)) : recent.type === 'caos' && recent.targetPersonId ? ': +1 a ' + esc(pname(recent.targetPersonId)) : ''}` : `tiene una carta del destino sin usar…`}</span></div>`; }
+    html += `<div class="card" style="padding:10px 14px"><span class="muted">🎲 ${recent.used ? `${esc(recent.toName)} ha usado ${C.e} ${esc(C.n)}${recent.targetPersonId ? ' con ' + esc(pname(recent.targetPersonId)) : ''}`
+      : (now < recent.expiresAt ? 'Alguien tiene una carta del destino sin usar…' : 'Una carta del destino ha caducado sin usarse.')}</span></div>`; }
   return html;
 }
 async function useCard(id) {
   const c = state.cards[id]; if (!c || c.used) return;
   const C = CARDS[c.type]; if (!C) return;
-  const holder = personOfName(me.name); const fx = activeEffects();
+  const holder = personOfName(me.name);
+  if (C.qday && (gameOf(today()) || phase() !== 'abierta')) { toast('Esta carta solo se puede usar en un día de preguntas, antes de que se cierre la votación'); return; }
   let target = null;
   if (C.target) {
-    const opts = activePeople().filter(p => C.target === 'any' || p.id !== holder).filter(p => c.type !== 'intercambio' || !fx.immune[p.id]);
+    const opts = activePeople().filter(p => C.target === 'any' || p.id !== holder);
     target = await pickPerson(`${C.e} ${C.n}: elige a quién`, opts);
     if (!target) return;
   } else if (c.type === 'caos') target = c.caosPersonId || null;
   const what = c.type === 'limpieza' ? `quitar ${c.amount || 1} a ${pname(target)}` : c.type === 'francotirador' ? `sumar +1 a ${pname(target)}`
     : c.type === 'intercambio' ? `cambiar tus puntos con ${pname(target)}` : c.type === 'inmunidad' ? `activar ${c.days || 2} días de inmunidad`
-    : c.type === 'juez' ? 'ser juez 24 h (mazazos dobles)' : 'lanzar el caos';
+    : c.type === 'juez' ? 'ser juez 24 h (mazazos dobles)' : c.type === 'votodoble' ? 'que hoy tus votos cuenten doble'
+    : c.type === 'comodin' ? 'sumarte +3 en Preguntas' : c.type === 'anular' ? `anular hoy los votos de ${pname(target)}` : 'lanzar el caos';
   if (!await askConfirm(`${C.e} ¿Usar la carta para ${what}?`)) return;
   try {
-    await store.patch('cards', id, { used: true, usedAt: Date.now(), usedBy: store.voter, ...(target ? { targetPersonId: target } : {}) });
+    await store.patch('cards', id, { used: true, usedAt: Date.now(), usedBy: store.voter, usedDate: today(), ...(target ? { targetPersonId: target } : {}) });
+    if (SECRET_CARDS.includes(c.type)) { toast('🤫 Carta activada en secreto. Se sabrá cuando entre en juego.'); return; }
+    const blocked = target && (c.type === 'francotirador' || c.type === 'caos' || c.type === 'intercambio') && immuneNow(target);
     const msg = c.type === 'caos' ? `🎲 ${me.name} ha lanzado ${C.e} Caos… ¡+1 para @${pname(target)}!`
-      : `🎲 ${me.name} ha usado ${C.e} ${C.n}${target ? ` con @${pname(target)}` : ''}${c.type === 'limpieza' ? ` (−${c.amount || 1})` : c.type === 'francotirador' ? ' (+1)' : c.type === 'inmunidad' ? ` (${c.days || 2} días)` : ''}`;
-    store.put('messages', uid(), { text: msg, by: me.name || '', byUid: store.voter, at: Date.now() }).catch(() => {});
-    toast('¡Carta usada!');
+      : `🎲 ${me.name} ha usado ${C.e} ${C.n}${target ? ` con @${pname(target)}` : ''}${c.type === 'limpieza' ? ` (−${c.amount || 1})` : c.type === 'francotirador' ? ' (+1)' : c.type === 'comodin' ? ' (+3 en Preguntas)' : c.type === 'votodoble' ? ': hoy sus votos cuentan doble' : c.type === 'anular' ? ': hoy sus votos no cuentan' : ''}`;
+    say(msg + (blocked ? `… ¡pero 🛡️ @${pname(target)} era inmune! No cuenta.` : ''));
+    toast(blocked ? `🛡️ ¡${pname(target)} es inmune!` : '¡Carta usada!');
   } catch (e) { console.error(e); toast('No se pudo usar la carta'); }
 }
 function pickPerson(title, people) {
@@ -1263,7 +1305,16 @@ function renderStats() {
   const topRisa = Object.entries(risas).filter(([id]) => state.events[id]).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([id, n]) => ({ name: `${pname(cm[state.events[id].personId] || state.events[id].personId)}: «${(state.events[id].reason || '').slice(0, 40)}»`, v: n }));
   const given = {}; for (const g of Object.values(state.gavels)) { const n = (state.members[g.uid] || {}).name || '¿?'; given[n] = (given[n] || 0) + 1; }
+  const fxR = activeEffects(calc), fxAll = cardEffects();
   const cards = Object.values(state.cards).sort((a, b) => b.at - a.at).slice(0, 6).map(c => { const C = CARDS[c.type] || { e: '🎲', n: c.type };
+    const mineC = (c.toUids || []).includes(store.voter);
+    if (!c.used && !mineC) return `<div class="rank"><span>🎲 Carta ${Date.now() < c.expiresAt ? 'sin usar · ¿de quién será?' : 'caducada sin usar'}</span></div>`;
+    if (c.used && SECRET_CARDS.includes(c.type) && !mineC) {
+      const holder = personOfName(c.toName);
+      const stillSecret = c.type === 'inmunidad' ? !((calc[holder] || {}).hist || []).some(h => h.blocked && h.at >= c.usedAt)
+        : !Object.values(state.gavels).some(g => (c.toUids || []).includes(g.uid) && g.at >= c.usedAt && g.at < c.usedAt + DAY);
+      if (stillSecret) return `<div class="rank"><span>🎲 Carta usada… en secreto 🤫</span></div>`;
+    }
     const st = c.used ? (c.targetPersonId ? `usada → ${esc(pname(c.targetPersonId))}` : 'usada') : (Date.now() < c.expiresAt ? 'sin usar' : 'caducada');
     return `<div class="rank"><span>${C.e} ${esc(C.n)} · ${esc(c.toName)}</span><span class="muted">${st}</span></div>`; }).join('');
   const days = ms => { const d = ms / DAY; return d >= 1 ? `${d.toFixed(1)} días` : `${Math.round(ms / 36e5)} h`; };
@@ -1352,7 +1403,12 @@ async function addEvent(delta) {
     } else {
       const pending = delta < 0 && !isMaster();
       await store.put('events', uid(), { personId, delta, reason, by: me.name || '', byUid: store.voter, at: Date.now(), ...(pending ? { pending: true } : {}) });
-      $('#dlgNew').close(); toast(delta > 0 ? '▲ Sube un punto' : pending ? `⏳ Bajada propuesta: necesita ${NEED_APPROVALS} ✅` : '▼ Baja un punto');
+      $('#dlgNew').close();
+      const cmp = canonMap()[personId] || personId;
+      if (delta > 0 && immuneNow(cmp)) {
+        toast(`🛡️ ¡${pname(cmp)} es inmune! Este motivo no cuenta.`);
+        say(`🛡️ ¡Sorpresa! @${pname(cmp)} tiene inmunidad: el motivo de ${me.name} no cuenta.`);
+      } else toast(delta > 0 ? '▲ Sube un punto' : pending ? `⏳ Bajada propuesta: necesita ${NEED_APPROVALS} ✅` : '▼ Baja un punto');
     }
   } catch (e) { toast('No se pudo guardar'); console.error(e); }
   finally { $('#btnUp').disabled = $('#btnDown').disabled = false; }

@@ -190,7 +190,7 @@ if (mode === 'chat') {
 }
 
 // ---------- Cartas del destino: una cada 2-3 días, a una hora aleatoria entre 10 y 20 ----------
-const CARD_TYPES = { limpieza: '🧽 Limpieza', francotirador: '🎯 Francotirador', inmunidad: '🛡️ Inmunidad', intercambio: '🔄 Intercambio', juez: '👑 Juez por un día', caos: '🌪️ Caos' };
+const CARD_TYPES = { limpieza: '🧽 Limpieza', francotirador: '🎯 Francotirador', inmunidad: '🛡️ Inmunidad', intercambio: '🔄 Intercambio', juez: '👑 Juez por un día', caos: '🌪️ Caos', votodoble: '🗳️ Voto doble', comodin: '🎰 Comodín', anular: '🙈 Voto anulado' };
 const rnd = n => Math.floor(Math.random() * n);
 function madridToUTC(ds, h, mi) {
   const [y, mo, d] = ds.split('-').map(Number); const want = Date.UTC(y, mo - 1, d, h, mi); let guess = want;
@@ -229,7 +229,7 @@ async function maybeIssueCard(g, force) {
   if (type === 'caos' && people.length) card.caosPersonId = people[rnd(people.length)].id;
   await db.collection(`groups/${g}/cards`).add(card);
   await gref.set({ nextCardAt: nextCardTime() }, { merge: true });
-  await db.collection(`groups/${g}/messages`).add({ text: `🎲 ¡Carta del destino para @${who.name}! Tiene 24 h para usarla…`, by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
+  await db.collection(`groups/${g}/messages`).add({ text: '@todos 🎲 Alguien ha recibido una carta del destino… Tiene 24 h para usarla. ¿Quién será?', by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
   console.log(`Grupo ${g}: carta ${type} para ${who.name}`);
   await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
     send(s, { title: '🎲 ¡Carta del destino!', body: `Te ha tocado: ${CARD_TYPES[type]}. Tienes 24 h para usarla.`, url: './' }, 864e2)));
