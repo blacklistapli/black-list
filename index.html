@@ -111,6 +111,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .spanel img{width:100%;height:100%;object-fit:contain}
 .spanel .add{font-size:13px;color:var(--mut);font-weight:700}
 .spanel .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;background:var(--danger);color:#fff;font-size:13px;line-height:22px;padding:0;border:0}
+.lastrow{display:flex;align-items:center;gap:6px;margin-top:3px}
+.lastrow .plast{flex:1;min-width:0;margin-top:0}
+.reacts{display:flex;gap:1px;flex:none}
+.reacts button{background:none;border:0;border-radius:12px;padding:2px 4px;font:inherit;font-size:14px;line-height:1;color:var(--txt);opacity:.55;display:flex;align-items:center}
+.reacts button.has{opacity:1}
+.reacts button.on{opacity:1;background:#3a3f47}
+.reacts button span{font-size:11px;color:var(--mut);margin-left:2px}
+.reacts button.on span{color:var(--txt)}
 .daysep{text-align:center;font-size:12px;color:var(--mut);margin:14px 0 10px}
 main{overflow-x:hidden;touch-action:pan-y}
 .in-left{animation:inL .22s ease-out}.in-right{animation:inR .22s ease-out}
@@ -345,7 +353,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -427,6 +435,9 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
+    fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'reactions'), snap => {
+      const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.reactions = o; if (!first) cb();
+    }, err => console.error('reactions', err));
     fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'stickers'), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.stickers = o; if (!first) cb();
     }, err => console.error('stickers', err));
@@ -529,6 +540,25 @@ function setView(v, dir) {
 }
 function avatar(name) { return esc((name || '?').trim().charAt(0).toUpperCase()); }
 
+/* ---------- reacciones a motivos ---------- */
+const REACTS = [['risa', '😂'], ['meh', '😐'], ['enfado', '😡']];
+function reactBar(evId) {
+  const counts = { risa: 0, meh: 0, enfado: 0 }; let mine = null;
+  for (const [id, r] of Object.entries(state.reactions)) {
+    if (r.eventId !== evId || !(r.r in counts)) continue;
+    counts[r.r]++; if (r.uid === store.voter) mine = r.r;
+  }
+  return `<div class="reacts">` + REACTS.map(([k, e]) =>
+    `<button type="button" class="${mine === k ? 'on' : ''} ${counts[k] ? 'has' : ''}" data-react="${k}" data-ev="${esc(evId)}" aria-label="${k}">${e}${counts[k] ? `<span>${counts[k]}</span>` : ''}</button>`).join('') + `</div>`;
+}
+async function toggleReact(evId, k) {
+  const id = `${evId}_${store.voter}`; const cur = state.reactions[id];
+  try {
+    if (cur && cur.r === k) await store.del('reactions', id);
+    else await store.put('reactions', id, { eventId: evId, uid: store.voter, r: k, at: Date.now() });
+  } catch (e) { console.error(e); toast('No se pudo reaccionar'); }
+}
+
 function renderMotivos() {
   const calc = calcMotivos(); const people = activePeople();
   if (!people.length) return isMaster()
@@ -551,7 +581,7 @@ function renderMotivos() {
       return `<div class="pcard" data-person="${esc(x.id)}">
         <div class="av">${avatar(x.name)}</div>
         <div class="pmain"><div class="pname"><span>${esc(x.name)}</span><span class="dots">${dots}</span></div>
-        <div class="plast">${last}</div></div></div>`;
+        <div class="lastrow"><div class="plast">${last}</div>${x.last ? reactBar(x.last.id) : ''}</div></div></div>`;
     }).join('');
     return `<section class="list l-${L.id}"><div class="lhead"><span>${L.name}</span><small>${arr.length}</small></div>
       ${rows || '<div class="empty">Nadie por aquí.</div>'}</section>`;
@@ -799,12 +829,13 @@ function showHist(pid) {
     const change = a !== b ? `<span class="chip ${LISTS[b].id}">→ ${LISTS[b].name}</span>` : '';
     const eff = h.after - h.before;
     const sign = h.delta > 0 ? `<span class="up">▲ +1</span>` : (eff === 0 ? `<span class="down">▼ −1</span> <span class="muted">(ya en 0)</span>` : `<span class="down">▼ −1</span>`);
-    return `<div class="hist"><div>${sign}${change}</div><div style="margin:4px 0">${esc(h.reason || '(sin motivo)')}</div>
+    return `<div class="hist"><div>${sign}${change}</div><div class="lastrow" style="margin:4px 0"><div style="flex:1;min-width:0">${esc(h.reason || '(sin motivo)')}</div>${reactBar(h.id)}</div>
       <div class="meta"><span>${fmtDate(h.at)}${h.by ? ' · ' + esc(h.by) : ''}</span>${isMaster() ? `<span><button class="linkbtn" data-editev="${esc(h.id)}">Editar</button> · <button class="linkbtn" data-delev="${esc(h.id)}">Borrar</button></span>` : ''}</div></div>`;
   }).join('') || '<p class="muted">Sin motivos todavía.</p>';
   if (!$('#dlgHist').open) $('#dlgHist').showModal();
 }
 $('#histList').addEventListener('click', async e => {
+  const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
   if (e.target.dataset.editev) { openNew(e.target.dataset.editev); return; }
   const id = e.target.dataset.delev; if (!id || !isMaster()) return;
   if (!await askConfirm('¿Borrar este motivo?')) return;
@@ -885,7 +916,10 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome') d.close(); }));
-$('#view-motiboak').addEventListener('click', e => { const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person); });
+$('#view-motiboak').addEventListener('click', e => {
+  const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
+  const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person);
+});
 $('#view-galderak').addEventListener('change', async e => {
   const q = e.target.dataset.vote; if (q === undefined) return;
   if (phase() !== 'abierta') { toast('La votación está cerrada'); render(); return; }
