@@ -111,6 +111,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .spanel img{width:100%;height:100%;object-fit:contain}
 .spanel .add{font-size:13px;color:var(--mut);font-weight:700}
 .spanel .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;background:var(--danger);color:#fff;font-size:13px;line-height:22px;padding:0;border:0}
+.gavel{width:16px;height:16px;display:block}
+.reacts .gbtn{margin-left:6px;border-left:1px solid var(--line);border-radius:0 12px 12px 0;padding-left:8px}
 .lastrow{display:flex;align-items:center;gap:6px;margin-top:3px}
 .lastrow .plast{flex:1;min-width:0;margin-top:0}
 .reacts{display:flex;gap:1px;flex:none}
@@ -353,7 +355,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -435,6 +437,9 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
+    fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'gavels'), snap => {
+      const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.gavels = o; if (!first) cb();
+    }, err => console.error('gavels', err));
     fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'reactions'), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.reactions = o; if (!first) cb();
     }, err => console.error('reactions', err));
@@ -492,7 +497,20 @@ function calcMotivos() {
   const per = {};
   const cm = canonMap();
   for (const [id] of Object.entries(state.people)) per[id] = { p: 0, hist: [] };
-  const evs = Object.entries(state.events).map(([id, e]) => ({ id, ...e })).filter(e => e.at >= resetAt('resetMotivosAt')).sort((a, b) => a.at - b.at);
+  const evs = Object.entries(state.events).map(([id, e]) => ({ id, ...e })).filter(e => e.at >= resetAt('resetMotivosAt'));
+  // Mazo de juez: cada 3 mazazos que recibe una persona (sumando todos sus motivos) = +1 punto
+  const owner = {}; for (const e of evs) owner[e.id] = cm[e.personId] || e.personId;
+  const gv = {};
+  for (const g of Object.values(state.gavels)) {
+    const pid = owner[g.eventId]; if (!pid || (g.at || 0) < resetAt('resetMotivosAt')) continue;
+    (gv[pid] = gv[pid] || []).push(g.at || 0);
+  }
+  for (const [pid, ats] of Object.entries(gv)) {
+    ats.sort((a, b) => a - b);
+    for (let k = 2; k < ats.length; k += 3)
+      evs.push({ id: `gavel-${pid}-${k}`, personId: pid, delta: 1, reason: '3 mazazos del juez', at: ats[k], virtual: true });
+  }
+  evs.sort((a, b) => a.at - b.at);
   for (const e of evs) {
     const x = per[cm[e.personId] || e.personId]; if (!x) continue;
     const before = x.p; x.p = Math.max(0, before + e.delta);
@@ -542,6 +560,8 @@ function avatar(name) { return esc((name || '?').trim().charAt(0).toUpperCase())
 
 /* ---------- reacciones a motivos ---------- */
 const REACTS = [['risa', '😂'], ['meh', '😐'], ['enfado', '😡']];
+const GAVEL = '<svg class="gavel" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-40 11 9)"><rect x="10.1" y="8" width="2.2" height="13" rx="1" fill="#a86a2e"/><rect x="5" y="3" width="12.4" height="6.4" rx="1.6" fill="#c9853a"/><rect x="5" y="3" width="2.2" height="6.4" rx=".8" fill="#e0b15a"/><rect x="15.2" y="3" width="2.2" height="6.4" rx=".8" fill="#e0b15a"/></g><rect x="13.5" y="19.6" width="9.5" height="3" rx="1.2" fill="#8a5523"/></svg>';
+const gavelsOn = evId => Object.values(state.gavels).filter(g => g.eventId === evId);
 function reactBar(evId) {
   const counts = { risa: 0, meh: 0, enfado: 0 }; let mine = null;
   for (const [id, r] of Object.entries(state.reactions)) {
@@ -549,7 +569,17 @@ function reactBar(evId) {
     counts[r.r]++; if (r.uid === store.voter) mine = r.r;
   }
   return `<div class="reacts">` + REACTS.map(([k, e]) =>
-    `<button type="button" class="${mine === k ? 'on' : ''} ${counts[k] ? 'has' : ''}" data-react="${k}" data-ev="${esc(evId)}" aria-label="${k}">${e}${counts[k] ? `<span>${counts[k]}</span>` : ''}</button>`).join('') + `</div>`;
+    `<button type="button" class="${mine === k ? 'on' : ''} ${counts[k] ? 'has' : ''}" data-react="${k}" data-ev="${esc(evId)}" aria-label="${k}">${e}${counts[k] ? `<span>${counts[k]}</span>` : ''}</button>`).join('') +
+    (() => { const gs = gavelsOn(evId), my = gs.some(g => g.uid === store.voter);
+      return `<button type="button" class="gbtn ${my ? 'on' : ''} ${gs.length ? 'has' : ''}" data-gavel="${esc(evId)}" aria-label="mazo de juez">${GAVEL}${gs.length ? `<span>${gs.length}</span>` : ''}</button>`; })() + `</div>`;
+}
+async function toggleGavel(evId) {
+  const id = `${evId}_${store.voter}`;
+  try {
+    if (state.gavels[id]) { toast('Ya has dado tu mazazo a este motivo'); return; }
+    if (!await askConfirm('¿Dar un mazazo? No se puede quitar. Cada 3 mazazos, +1 punto.')) return;
+    await store.put('gavels', id, { eventId: evId, uid: store.voter, at: Date.now() }); toast('¡Mazazo!');
+  } catch (e) { console.error(e); toast('No se pudo dar el mazazo'); }
 }
 async function toggleReact(evId, k) {
   const id = `${evId}_${store.voter}`; const cur = state.reactions[id];
@@ -567,7 +597,7 @@ function renderMotivos() {
   const by = [[], [], []];
   for (const p of people) {
     const c = calc[p.id] || { p: 0, hist: [] }; const pos = listPos(c.p, PER1);
-    by[pos.i].push({ ...p, ...c, ...pos, last: c.hist[c.hist.length - 1] });
+    by[pos.i].push({ ...p, ...c, ...pos, last: [...c.hist].reverse().find(h => !h.virtual) });
   }
   return LISTS.map((L, i) => {
     const arr = by[i].sort((a, b) => b.p - a.p || a.name.localeCompare(b.name, 'es'));
@@ -829,12 +859,15 @@ function showHist(pid) {
     const change = a !== b ? `<span class="chip ${LISTS[b].id}">→ ${LISTS[b].name}</span>` : '';
     const eff = h.after - h.before;
     const sign = h.delta > 0 ? `<span class="up">▲ +1</span>` : (eff === 0 ? `<span class="down">▼ −1</span> <span class="muted">(ya en 0)</span>` : `<span class="down">▼ −1</span>`);
+    if (h.virtual) return `<div class="hist"><div>${sign}${change}</div><div class="lastrow" style="margin:4px 0"><span style="flex:none">${GAVEL}</span><div style="flex:1;min-width:0">${esc(h.reason)}</div></div>
+      <div class="meta"><span>${fmtDate(h.at)}</span></div></div>`;
     return `<div class="hist"><div>${sign}${change}</div><div class="lastrow" style="margin:4px 0"><div style="flex:1;min-width:0">${esc(h.reason || '(sin motivo)')}</div>${reactBar(h.id)}</div>
       <div class="meta"><span>${fmtDate(h.at)}${h.by ? ' · ' + esc(h.by) : ''}</span>${isMaster() ? `<span><button class="linkbtn" data-editev="${esc(h.id)}">Editar</button> · <button class="linkbtn" data-delev="${esc(h.id)}">Borrar</button></span>` : ''}</div></div>`;
   }).join('') || '<p class="muted">Sin motivos todavía.</p>';
   if (!$('#dlgHist').open) $('#dlgHist').showModal();
 }
 $('#histList').addEventListener('click', async e => {
+  const gb = e.target.closest('[data-gavel]'); if (gb) { toggleGavel(gb.dataset.gavel); return; }
   const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
   if (e.target.dataset.editev) { openNew(e.target.dataset.editev); return; }
   const id = e.target.dataset.delev; if (!id || !isMaster()) return;
@@ -917,6 +950,7 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome') d.close(); }));
 $('#view-motiboak').addEventListener('click', e => {
+  const gb = e.target.closest('[data-gavel]'); if (gb) { toggleGavel(gb.dataset.gavel); return; }
   const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
   const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person);
 });
