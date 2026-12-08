@@ -1,6 +1,8 @@
 // Notificaciones de BLACK LIST. Lo ejecuta .github/workflows/daily-push.yml
 //   morning  → 10:00 Madrid: aviso de preguntas (solo a quien aún no ha votado; abren a las 8:00)
 //   reminder → 19:30 Madrid: recordatorio (solo a quien le falte alguna pregunta)
+//   card     → manual: reparte ya una carta del destino en cada grupo (para probar)
+//   (en 'results', entre 10:00 y 20:00, también se reparten las cartas del destino cada 2-3 días)
 //   chat     → cada 3 h (9-21 h): resumen de mensajes sin leer, destacando menciones
 //   results  → cada 15 min entre 8:00 y 20:40: si en un grupo ya han votado todos
 //              (o son las 20:00 o más tarde), avisa una sola vez de que están los resultados
@@ -25,7 +27,7 @@ const TIMED = { morning: { at: H(10), until: H(12) }, reminder: { at: H(19) + 30
 const EARLY = 25 * 60;
 const FORCE = process.env.FORCE === '1' || process.env.FORCE === 'true';
 const mode = (process.env.MODE || '').trim();
-if (!['morning', 'reminder', 'results', 'chat'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
+if (!['morning', 'reminder', 'results', 'chat', 'card'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
 let now = madrid();
 
 if (!FORCE && TIMED[mode]) {
@@ -59,6 +61,31 @@ async function claim(key) {
 
 // Votos de hoy de un grupo, contados por usuario
 // (los votos anteriores a un reinicio del máster no cuentan)
+// ---------- Calendario de minijuegos y día invertido (idéntico al de la app) ----------
+const EPOCH = '2026-12-09';
+const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
+const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana' };
+function hash(s) { let h = 2166136261 >>> 0; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
+const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function gameOf(g, day) {
+  if (day < EPOCH) return null;
+  let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1;
+  while (d <= day) {
+    let idx = hash(g + '|game|' + d) % GAME_IDS.length; if (idx === prev) idx = (idx + 1) % GAME_IDS.length; prev = idx;
+    if (d === day) return GAME_IDS[idx];
+    k++; d = addDays(d, 3 + hash(g + '|gap|' + k) % 2);
+  }
+  return null;
+}
+const isInverted = (g, day) => day >= EPOCH && !gameOf(g, day) && hash(g + '|inv|' + day) % 6 === 0;
+// Cuánto ha hecho cada usuario hoy: votos (0-3) o, en día de minijuego, 3 si ya ha jugado
+async function doneByVoter(group) {
+  if (!gameOf(group, date)) return votesByVoter(group);
+  const reset = +((await db.doc(`groups/${group}`).get()).data()?.resetPreguntasAt || 0);
+  const snap = await db.collection(`groups/${group}/scores`).where('date', '==', date).get();
+  const n = {}; snap.forEach(d => { const v = d.data(); if ((v.at || 0) >= reset) n[v.uid] = 3; });
+  return n;
+}
 async function votesByVoter(group) {
   const reset = +((await db.doc(`groups/${group}`).get()).data()?.resetPreguntasAt || 0);
   const snap = await db.collection(`groups/${group}/votes`).where('date', '==', date).get();
@@ -81,12 +108,13 @@ async function send(s, payload, ttl) {
 if (mode === 'morning') {
   // Las preguntas abren a las 8:00; a las 10:00 solo se avisa a quien aún no ha votado las 3
   if (await claim('morning')) {
-    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await votesByVoter(g)])));
+    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await doneByVoter(g)])));
     await Promise.all(subs.map(s => {
       const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
       if (!left) { skipped++; return; }
       return send(s, { title: 'BLACK LIST',
-        body: left === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
+        body: gameOf(s.group, date) ? `🎮 ¡Hoy toca minijuego: ${GAME_NAMES[gameOf(s.group, date)]}! Un solo intento.`
+          : left === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
           : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar hoy.`,
         url: './#galderak' }, 60 * 60 * 8);
     }));
@@ -95,12 +123,13 @@ if (mode === 'morning') {
 
 if (mode === 'reminder') {
   if (await claim('reminder')) {
-    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await votesByVoter(g)])));
+    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await doneByVoter(g)])));
     await Promise.all(subs.map(s => {
       const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
       if (!left) { skipped++; return; }
       return send(s, { title: 'BLACK LIST · última media hora',
-        body: `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Los resultados salen a las 20:00.`,
+        body: gameOf(s.group, date) ? 'Te falta jugar el minijuego de hoy. Los resultados salen a las 20:00.'
+          : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Los resultados salen a las 20:00.`,
         url: './#galderak' }, 300);
     }));
   } else console.log('El recordatorio ya se envió hoy.');
@@ -115,15 +144,16 @@ if (mode === 'results') {
       const k = (v.name || d.id).trim().toLowerCase(); (by[k] = by[k] || []).push(d.id);
     });
     const members = Object.values(by);
-    const counts = await votesByVoter(g);
+    const counts = await doneByVoter(g);
     const done = members.filter(ids => ids.some(m => (counts[m] || 0) >= 3)).length;
     const all = members.length > 0 && done === members.length;
     const closed = all || now.secs >= H(20);
     console.log(`Grupo ${g}: han votado ${done}/${members.length}${closed ? ' → resultados' : ''}`);
     if (!closed || !(await claim(`results_${g}`))) continue;
-    const body = all && now.secs < H(20)
-      ? '¡Ya han votado todos! Ya están los resultados de hoy.'
-      : 'Ya están los resultados de hoy.';
+    const gm = gameOf(g, date), inv = isInverted(g, date);
+    const body = gm ? `🎮 ${all && now.secs < H(20) ? '¡Ya han jugado todos! ' : ''}Ya están los resultados de ${GAME_NAMES[gm]}.`
+      : inv ? '🔄 ¡Sorpresa: día invertido! Los menos votados se llevan los puntos. Mira los resultados.'
+      : all && now.secs < H(20) ? '¡Ya han votado todos! Ya están los resultados de hoy.' : 'Ya están los resultados de hoy.';
     await Promise.all(subs.filter(s => s.group === g).map(s =>
       send(s, { title: 'BLACK LIST · resultados', body, url: './#galderak' }, 60 * 60 * 4)));
   }
@@ -157,6 +187,56 @@ if (mode === 'chat') {
       await s.ref.update({ chatNotifiedAt: Date.now() });
     }
   }
+}
+
+// ---------- Cartas del destino: una cada 2-3 días, a una hora aleatoria entre 10 y 20 ----------
+const CARD_TYPES = { limpieza: '🧽 Limpieza', francotirador: '🎯 Francotirador', inmunidad: '🛡️ Inmunidad', intercambio: '🔄 Intercambio', juez: '👑 Juez por un día', caos: '🌪️ Caos' };
+const rnd = n => Math.floor(Math.random() * n);
+function madridToUTC(ds, h, mi) {
+  const [y, mo, d] = ds.split('-').map(Number); const want = Date.UTC(y, mo - 1, d, h, mi); let guess = want;
+  for (let i = 0; i < 2; i++) {
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess));
+    const g = t => +p.find(x => x.type === t).value;
+    guess -= Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')) - want;
+  }
+  return guess;
+}
+function nextCardTime() {
+  const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 2 + rnd(2));
+  return madridToUTC(d.toISOString().slice(0, 10), 10 + rnd(10), rnd(60));
+}
+async function maybeIssueCard(g, force) {
+  const gref = db.doc(`groups/${g}`); const gd = (await gref.get()).data() || {};
+  const nowMs = Date.now();
+  if (!force) {
+    if (now.secs < H(10) || now.secs >= H(20)) return;
+    if (!gd.nextCardAt) { await gref.set({ nextCardAt: nowMs + rnd(6) * 3600e3 }, { merge: true }); return; }  // primera: en las próximas horas
+    if (nowMs < gd.nextCardAt) return;
+  }
+  // a quién: usuario activo (3 días) al azar, agrupando móviles con el mismo nombre
+  const cut = nowMs - 3 * 864e5, by = {};
+  (await db.collection(`groups/${g}/members`).get()).docs.forEach(d => {
+    const v = d.data(); if ((v.at || 0) < cut || !v.name) return;
+    const k = v.name.trim().toLowerCase(); (by[k] = by[k] || { name: v.name.trim(), uids: [] }).uids.push(d.id);
+  });
+  const cands = Object.values(by); if (!cands.length) return;
+  const who = cands[rnd(cands.length)];
+  const people = (await db.collection(`groups/${g}/people`).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(p => !p.removed);
+  const types = Object.keys(CARD_TYPES); const type = types[rnd(types.length)];
+  const card = { type, toName: who.name, toUids: who.uids, at: nowMs, expiresAt: nowMs + 864e5, used: false };
+  if (type === 'limpieza') card.amount = 1 + rnd(2);
+  if (type === 'inmunidad') card.days = 2 + rnd(2);
+  if (type === 'caos' && people.length) card.caosPersonId = people[rnd(people.length)].id;
+  await db.collection(`groups/${g}/cards`).add(card);
+  await gref.set({ nextCardAt: nextCardTime() }, { merge: true });
+  await db.collection(`groups/${g}/messages`).add({ text: `🎲 ¡Carta del destino para @${who.name}! Tiene 24 h para usarla…`, by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
+  console.log(`Grupo ${g}: carta ${type} para ${who.name}`);
+  await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
+    send(s, { title: '🎲 ¡Carta del destino!', body: `Te ha tocado: ${CARD_TYPES[type]}. Tienes 24 h para usarla.`, url: './' }, 864e2)));
+}
+if (mode === 'results' || mode === 'card') {
+  const allGroups = (await db.collection('groups').get()).docs.map(d => d.id);
+  for (const g of allGroups) { try { await maybeIssueCard(g, mode === 'card'); } catch (e) { console.error('carta', g, e.message); } }
 }
 
 console.log(`Enviadas: ${ok} · Ya habían votado: ${skipped} · Caducadas borradas: ${removed} · Fallos: ${failed}`);

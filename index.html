@@ -111,7 +111,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .spanel img{width:100%;height:100%;object-fit:contain}
 .spanel .add{font-size:13px;color:var(--mut);font-weight:700}
 .spanel .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:11px;background:var(--danger);color:#fff;font-size:13px;line-height:22px;padding:0;border:0}
-.gavel{width:16px;height:16px;display:block}
+.gavel{width:18px;height:18px;display:block}
 .reacts .gbtn{margin-left:6px;border-left:1px solid var(--line);border-radius:0 12px 12px 0;padding-left:8px}
 .lastrow{display:flex;align-items:center;gap:6px;margin-top:3px}
 .lastrow .plast{flex:1;min-width:0;margin-top:0}
@@ -121,6 +121,13 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .reacts button.on{opacity:1;background:#3a3f47}
 .reacts button span{font-size:11px;color:var(--mut);margin-left:2px}
 .reacts button.on span{color:var(--txt)}
+.gamebox{position:relative;height:58vh;min-height:320px;border-radius:16px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden;text-align:center;padding:12px}
+.gbig{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums}
+.mem{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(72vw,300px);aspect-ratio:1}
+.mem button{border:0;border-radius:18px;opacity:.35;transition:opacity .08s}
+.mem button.lit{opacity:1;filter:brightness(1.25)}
+.gamebox.lock .mem{pointer-events:none}
+.dtarget{position:absolute;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#e04848 19% 38%,#fff 39% 58%,#e04848 59%);transition:left .3s,top .3s;box-shadow:0 4px 12px rgba(0,0,0,.5)}
 .daysep{text-align:center;font-size:12px;color:var(--mut);margin:14px 0 10px}
 main{overflow-x:hidden;touch-action:pan-y}
 .in-left{animation:inL .22s ease-out}.in-right{animation:inR .22s ease-out}
@@ -166,7 +173,7 @@ main{overflow-x:hidden;touch-action:pan-y}
   </g>
 </svg>
 <span class="wm">BLACK<b>LIST</b></span></h1>
-    <button class="iconbtn" id="btnSettings" aria-label="Ajustes">⚙️</button>
+    <span><button class="iconbtn" id="btnStats" aria-label="Estadísticas">🏆</button><button class="iconbtn" id="btnSettings" aria-label="Ajustes">⚙️</button></span>
   </div>
   <div class="tabs">
     <button class="tab on" data-view="motiboak">Motivos</button>
@@ -268,6 +275,25 @@ main{overflow-x:hidden;touch-action:pan-y}
   <button class="btn" id="btnCreateGroup" style="width:100%;margin-top:10px">Crear grupo nuevo (seré el máster)</button>
 </div></dialog>
 
+<!-- Minijuego -->
+<dialog id="dlgGame"><div class="sheet">
+  <div class="sheethead"><h2 id="gameTitle"></h2><button class="iconbtn" id="gameClose" hidden>✕</button></div>
+  <p class="muted" id="gameDesc" style="margin:0 0 10px"></p>
+  <div class="gamebox" id="gameBox"></div>
+</div></dialog>
+
+<!-- Estadísticas -->
+<dialog id="dlgStats"><div class="sheet">
+  <div class="sheethead"><h2>🏆 Estadísticas</h2><button class="iconbtn" data-close>✕</button></div>
+  <div id="statsBody"></div>
+</div></dialog>
+
+<!-- Elegir persona (cartas) -->
+<dialog id="dlgPick"><div class="sheet">
+  <div class="sheethead"><h2 id="pickTitle"></h2><button class="iconbtn" data-close>✕</button></div>
+  <div id="pickList" style="margin-top:10px"></div>
+</div></dialog>
+
 <!-- Confirmación -->
 <dialog id="dlgConfirm"><div class="sheet">
   <p id="confirmTxt" style="margin:0 0 16px;font-weight:700"></p>
@@ -309,6 +335,27 @@ const hourPhase = () => { const h = madridNow().h; return h < OPEN_H ? 'antes' :
 const resetAt = k => +(state.settings[k] || 0);
 const validVotes = () => Object.values(state.votes).filter(v => (v.at || 0) >= resetAt('resetPreguntasAt'));
 const voteOf = id => { const v = state.votes[id]; return v && (v.at || 0) >= resetAt('resetPreguntasAt') ? v : undefined; };
+// ---------- Calendario: días de minijuego (cada 3-4 días, juego al azar) y día invertido (~1 de cada 6) ----------
+// Determinista por grupo y fecha, para que todos los móviles y el servidor lo calculen igual
+const EPOCH = '2026-12-09';
+const GROUP = () => (SHARED ? (me.group || '') : 'demo');
+const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
+const _gameCache = {};
+function gameOf(date) {
+  const g = GROUP(); if (!date || date < EPOCH) return null;
+  const key = g + '|' + date; if (key in _gameCache) return _gameCache[key];
+  let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, res = null;
+  while (d <= date) {
+    let idx = hash(g + '|game|' + d) % GAME_IDS.length; if (idx === prev) idx = (idx + 1) % GAME_IDS.length; prev = idx;
+    if (d === date) { res = GAME_IDS[idx]; break; }
+    k++; d = addDays(d, 3 + hash(g + '|gap|' + k) % 2);
+  }
+  return (_gameCache[key] = res);
+}
+const isInverted = date => !!date && date >= EPOCH && !gameOf(date) && hash(GROUP() + '|inv|' + date) % 6 === 0;
+const scoreDocs = date => Object.entries(state.scores).filter(([, x]) => x.date === date && (x.at || 0) >= resetAt('resetPreguntasAt'));
+
 // Usuarios que cuentan para "han votado todos": los que han abierto la app en los últimos 3 días,
 // agrupados por nombre (la misma persona con 2 móviles, o Safari + app instalada en iPhone, cuenta como 1)
 const ACTIVE_MS = 3 * 864e5;
@@ -321,7 +368,9 @@ const voterGroups = () => {
   }
   return Object.values(by);
 };
-const votersDone = date => voterGroups().filter(ids => ids.some(m => [0, 1, 2].every(q => voteOf(`${date}_${q}_${m}`))));
+const votersDone = date => gameOf(date)
+  ? voterGroups().filter(ids => ids.some(m => { const x = state.scores[`${date}_${m}`]; return x && (x.at || 0) >= resetAt('resetPreguntasAt'); }))
+  : voterGroups().filter(ids => ids.some(m => [0, 1, 2].every(q => voteOf(`${date}_${q}_${m}`))));
 const allVoted = date => { const n = voterGroups().length; return n > 0 && votersDone(date).length === n; };
 // La votación se cierra a las 20:00 o antes, en cuanto han votado todos
 const phase = () => { const p = hourPhase(); return p === 'abierta' && allVoted(today()) ? 'cerrada' : p; };
@@ -355,7 +404,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -389,7 +438,7 @@ class LocalStore {
   async setSettings(data) { state.settings = Object.assign({}, state.settings, data); this.save(); this.cb(); }
   async saveMember() { state.members[me.id] = { name: me.name, at: Date.now() }; }
   async markChatRead() {}
-  async ensureDay(date) { if (!state.days[date]) await this.put('days', date, { qs: pickQuestions(date, 'demo') }); }
+  async ensureDay(date) { if (!state.days[date]) await this.put('days', date, gameOf(date) ? { qs: [], game: gameOf(date) } : { qs: pickQuestions(date, 'demo') }); }
 }
 
 class FireStore {
@@ -437,6 +486,11 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
+    for (const coll of ['approvals', 'cards', 'scores']) {
+      fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
+        const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
+      }, err => console.error(coll, err));
+    }
     fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'gavels'), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.gavels = o; if (!first) cb();
     }, err => console.error('gavels', err));
@@ -457,7 +511,7 @@ class FireStore {
     const r = this.ref('days', date), fs = this.fs;
     await fs.runTransaction(this.db, async tx => {
       const s = await tx.get(r);
-      if (!s.exists()) tx.set(r, { qs: pickQuestions(date, this.g) });
+      if (!s.exists()) tx.set(r, gameOf(date) ? { qs: [], game: gameOf(date) } : { qs: pickQuestions(date, this.g) });
     });
   }
   async saveMember() { await this.fs.setDoc(this.ref('members', this.voter), { name: me.name, at: Date.now() }, { merge: true }); }
@@ -493,32 +547,98 @@ function listPos(points, per) {
   const i = Math.min(2, Math.floor(points / per));
   return { i, inList: points - i * per };
 }
+/* ---------- redención, cartas y cálculo de puntos ---------- */
+const NEED_APPROVALS = 3;
+const DAY = 864e5;
+function personOfName(name) {
+  const k = normName(name), cm = canonMap();
+  for (const [id, p] of Object.entries(state.people)) if (!p.removed && normName(p.name) === k) return cm[id] || id;
+  return null;
+}
+const pname = id => (state.people[id] || {}).name || '¿?';
+// Aprobaciones válidas de una bajada: no cuentan la del autor ni la de la persona afectada
+function validApprovals(evId, ev) {
+  const cm = canonMap(); const affected = cm[ev.personId] || ev.personId;
+  return Object.values(state.approvals).filter(a => a.eventId === evId && a.uid !== ev.byUid &&
+    personOfName((state.members[a.uid] || {}).name) !== affected).sort((a, b) => a.at - b.at);
+}
+const CARDS = {
+  limpieza: { e: '🧽', n: 'Limpieza', d: c => `Quita ${c.amount || 1} punto${(c.amount || 1) > 1 ? 's' : ''} de Motivos a quien elijas (también a ti).`, target: 'any' },
+  francotirador: { e: '🎯', n: 'Francotirador', d: () => 'Súmale +1 en Motivos a quien elijas.', target: 'others' },
+  inmunidad: { e: '🛡️', n: 'Inmunidad', d: c => `Durante ${c.days || 2} días no te suma nada en Motivos.`, target: null },
+  intercambio: { e: '🔄', n: 'Intercambio', d: () => 'Cambia tus puntos de Motivos con los de quien elijas.', target: 'others' },
+  juez: { e: '👑', n: 'Juez por un día', d: () => 'Durante 24 h tus mazazos valen doble.', target: null },
+  caos: { e: '🌪️', n: 'Caos', d: () => 'Lánzala: +1 en Motivos a alguien al azar del grupo.', target: null }
+};
+// Efectos de las cartas usadas: operaciones de puntos, inmunidades y jueces
+function cardEffects() {
+  const ops = [], immune = {}, judge = [];
+  const r0 = resetAt('resetMotivosAt');
+  for (const [id, c] of Object.entries(state.cards)) {
+    if (!c.used || !c.usedAt || c.usedAt < r0 || !CARDS[c.type]) continue;
+    const holder = personOfName(c.toName); const C = CARDS[c.type]; const tag = `🎲 ${C.e} ${C.n} de ${c.toName}`;
+    const t = c.type;
+    if (t === 'limpieza' && c.targetPersonId) ops.push({ id: 'card-' + id, personId: c.targetPersonId, delta: -(c.amount || 1), reason: tag, at: c.usedAt, virtual: true });
+    if ((t === 'francotirador' || t === 'caos') && c.targetPersonId) ops.push({ id: 'card-' + id, personId: c.targetPersonId, delta: 1, reason: tag, at: c.usedAt, virtual: true });
+    if (t === 'intercambio' && holder && c.targetPersonId) ops.push({ id: 'card-' + id, swap: [holder, c.targetPersonId], reason: `${tag} con ${pname(c.targetPersonId)}`, at: c.usedAt, virtual: true });
+    if (t === 'inmunidad' && holder) (immune[holder] = immune[holder] || []).push([c.usedAt, c.usedAt + (c.days || 2) * DAY]);
+    if (t === 'juez') judge.push({ uids: c.toUids || [], from: c.usedAt, to: c.usedAt + DAY, holder });
+  }
+  return { ops, immune, judge };
+}
+const isImmune = (fx, pid, t) => (fx.immune[pid] || []).some(([a, b]) => t >= a && t < b);
 function calcMotivos() {
   const per = {};
   const cm = canonMap();
+  const r0 = resetAt('resetMotivosAt');
+  const fx = cardEffects();
   for (const [id] of Object.entries(state.people)) per[id] = { p: 0, hist: [] };
-  const evs = Object.entries(state.events).map(([id, e]) => ({ id, ...e })).filter(e => e.at >= resetAt('resetMotivosAt'));
-  // Mazo de juez: cada 3 mazazos que recibe una persona (sumando todos sus motivos) = +1 punto
-  const owner = {}; for (const e of evs) owner[e.id] = cm[e.personId] || e.personId;
+  const evs = [];
+  for (const [id, e] of Object.entries(state.events)) {
+    if (e.at < r0) continue;
+    if (e.pending) {   // bajada propuesta: cuenta cuando la aprueban 3
+      const ap = validApprovals(id, e);
+      if (ap.length >= NEED_APPROVALS) evs.push({ id, ...e, createdAt: e.at, at: ap[NEED_APPROVALS - 1].at, approved: true });
+      else evs.push({ id, ...e, pendingOpen: true, nAppr: ap.length });
+    } else evs.push({ id, ...e });
+  }
+  // Mazo de juez: cada 3 mazazos que recibe una persona (sumando todos sus motivos) = +1 punto; el juez del día vale doble
+  const owner = {}; for (const [id, e] of Object.entries(state.events)) owner[id] = cm[e.personId] || e.personId;
   const gv = {};
   for (const g of Object.values(state.gavels)) {
-    const pid = owner[g.eventId]; if (!pid || (g.at || 0) < resetAt('resetMotivosAt')) continue;
-    (gv[pid] = gv[pid] || []).push(g.at || 0);
+    const pid = owner[g.eventId]; if (!pid || (g.at || 0) < r0) continue;
+    const w = fx.judge.some(j => j.uids.includes(g.uid) && g.at >= j.from && g.at < j.to) ? 2 : 1;
+    (gv[pid] = gv[pid] || []).push({ at: g.at || 0, w });
   }
-  for (const [pid, ats] of Object.entries(gv)) {
-    ats.sort((a, b) => a - b);
-    for (let k = 2; k < ats.length; k += 3)
-      evs.push({ id: `gavel-${pid}-${k}`, personId: pid, delta: 1, reason: '3 mazazos del juez', at: ats[k], virtual: true });
+  for (const [pid, list] of Object.entries(gv)) {
+    list.sort((a, b) => a.at - b.at);
+    let cnt = 0;
+    list.forEach((g, k) => {
+      const prev = cnt; cnt += g.w;
+      for (let n = Math.floor(prev / 3); n < Math.floor(cnt / 3); n++)
+        evs.push({ id: `gavel-${pid}-${k}-${n}`, personId: pid, delta: 1, reason: '3 mazazos del juez', at: g.at, virtual: true, gavel: true });
+    });
   }
+  evs.push(...fx.ops);
   evs.sort((a, b) => a.at - b.at);
   for (const e of evs) {
-    const x = per[cm[e.personId] || e.personId]; if (!x) continue;
+    if (e.swap) {
+      const [a, b] = e.swap, A = per[a], B = per[b]; if (!A || !B || a === b) continue;
+      if (isImmune(fx, b, e.at)) { A.hist.push({ ...e, personId: a, delta: 0, before: A.p, after: A.p, blocked: true }); continue; }
+      const pa = A.p, pb = B.p; A.p = pb; B.p = pa;
+      A.hist.push({ ...e, personId: a, delta: pb - pa, before: pa, after: pb });
+      B.hist.push({ ...e, personId: b, delta: pa - pb, before: pb, after: pa });
+      continue;
+    }
+    const pid = cm[e.personId] || e.personId; const x = per[pid]; if (!x) continue;
+    if (e.pendingOpen) { x.hist.push({ ...e, before: x.p, after: x.p }); continue; }
+    if (e.delta > 0 && isImmune(fx, pid, e.at)) { x.hist.push({ ...e, before: x.p, after: x.p, blocked: true }); continue; }
     const before = x.p; x.p = Math.max(0, before + e.delta);
     x.hist.push({ ...e, before, after: x.p });
   }
   return per;
 }
-function dayTally(date) {
+function voteTally(date) {
   const t = {};
   const cm = canonMap();
   for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; t[k] = (t[k] || 0) + 1; }
@@ -528,10 +648,41 @@ function dayTally(date) {
   arr.forEach((x, i) => { if (i === 0 || x.n < arr[i - 1].n) rank = i; x.rank = rank; x.pts = rank < AWARDS.length ? AWARDS[rank] : 0; });
   return arr.filter(x => x.pts > 0);
 }
+// Ranking con empates (mismo valor = mismo puesto) y puntos 5-4-3-2-1
+function rankAndAward(arr, better) {
+  arr.sort((a, b) => better === 'low' ? a.n - b.n : b.n - a.n);
+  let rank = 0;
+  arr.forEach((x, i) => { if (i === 0 || x.n !== arr[i - 1].n) rank = i; x.rank = rank; x.pts = rank < AWARDS.length ? AWARDS[rank] : 0; });
+  return arr.filter(x => x.pts > 0);
+}
+function gameTally(date) {
+  const G = GAMES[gameOf(date)]; const best = {};
+  for (const [, x] of scoreDocs(date)) {
+    if (typeof x.score !== 'number') continue;
+    const pid = personOfName(x.name || (state.members[x.uid] || {}).name); if (!pid) continue;
+    const better = !best[pid] || (G.better === 'low' ? x.score < best[pid].n : x.score > best[pid].n);
+    if (better) best[pid] = { id: pid, n: x.score, raw: x.raw };
+  }
+  return rankAndAward(Object.values(best), G.better).map(x => ({ ...x, label: G.fmt(x.n, x.raw) }));
+}
+function invertedTally(date) {
+  const cm = canonMap(); const t = {}; let any = false;
+  for (const p of activePeople()) t[p.id] = 0;
+  for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; if (k in t) { t[k]++; any = true; } }
+  if (!any) return [];
+  return rankAndAward(Object.entries(t).map(([id, n]) => ({ id, n })), 'low').map(x => ({ ...x, label: `${x.n} voto${x.n === 1 ? '' : 's'}` }));
+}
+// Puntos del día, sea de preguntas (normal o invertido) o de minijuego
+function dayTally(date) {
+  if (gameOf(date)) return gameTally(date);
+  if (isInverted(date)) return invertedTally(date);
+  return voteTally(date).map(x => ({ ...x, label: `${x.n} voto${x.n === 1 ? '' : 's'}` }));
+}
 function calcPreguntas() {
   const total = {}; const t = today();
   const closedToday = phase() === 'cerrada';
-  const dates = [...new Set(validVotes().map(v => v.date))].filter(d => d < t || (closedToday && d === t));
+  const dates = [...new Set([...validVotes().map(v => v.date), ...Object.values(state.scores).map(x => x.date)])]
+    .filter(d => d && (d < t || (closedToday && d === t)));
   for (const d of dates) for (const x of dayTally(d)) total[x.id] = (total[x.id] || 0) + x.pts;
   return total;
 }
@@ -558,15 +709,43 @@ function setView(v, dir) {
 }
 function avatar(name) { return esc((name || '?').trim().charAt(0).toUpperCase()); }
 
+function signOf(h) {
+  const eff = h.after - h.before;
+  if (h.pendingOpen) return `<span class="muted">⏳ Bajada pendiente · ${h.nAppr}/${NEED_APPROVALS} ✅</span>`;
+  if (h.blocked) return `<span class="muted">🛡️ Inmune: no cuenta</span>`;
+  if (h.swap) return eff >= 0 ? `<span class="up">▲ +${eff}</span>` : `<span class="down">▼ −${-eff}</span>`;
+  if (h.delta > 0) return `<span class="up">▲ +${h.delta}</span>`;
+  const d = -h.delta;
+  return eff === 0 ? `<span class="down">▼ −${d}</span> <span class="muted">(ya en 0)</span>` : `<span class="down">▼ −${-eff}</span>`;
+}
+async function approveEvent(evId) {
+  const e = state.events[evId]; if (!e || !e.pending) return;
+  const cm = canonMap();
+  if (e.byUid === store.voter) { toast('No puedes aprobar tu propia propuesta'); return; }
+  if (personOfName(me.name) === (cm[e.personId] || e.personId)) { toast('No puedes aprobar tu propia bajada'); return; }
+  if (state.approvals[`${evId}_${store.voter}`]) { toast('Ya la has aprobado'); return; }
+  if (!await askConfirm(`¿Aprobar que ${pname(cm[e.personId] || e.personId)} baje un punto? No se puede deshacer.`)) return;
+  try { await store.put('approvals', `${evId}_${store.voter}`, { eventId: evId, uid: store.voter, at: Date.now() }); toast('✅ Aprobada'); }
+  catch (err) { console.error(err); toast('No se pudo aprobar'); }
+}
+
 /* ---------- reacciones a motivos ---------- */
 const REACTS = [['risa', '😂'], ['meh', '😐'], ['enfado', '😡']];
-const GAVEL = '<svg class="gavel" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-40 11 9)"><rect x="10.1" y="8" width="2.2" height="13" rx="1" fill="#a86a2e"/><rect x="5" y="3" width="12.4" height="6.4" rx="1.6" fill="#c9853a"/><rect x="5" y="3" width="2.2" height="6.4" rx=".8" fill="#e0b15a"/><rect x="15.2" y="3" width="2.2" height="6.4" rx=".8" fill="#e0b15a"/></g><rect x="13.5" y="19.6" width="9.5" height="3" rx="1.2" fill="#8a5523"/></svg>';
+const GAVEL = '<svg class="gavel" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gvG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe27a"/><stop offset=".55" stop-color="#f6be2c"/><stop offset="1" stop-color="#e08f12"/></linearGradient><linearGradient id="gvB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4524"/><stop offset="1" stop-color="#3b200f"/></linearGradient></defs><ellipse cx="6.2" cy="20" rx="5.6" ry="1.5" fill="#8a5330"/><path d="M.6 20v1.6c0 .9 2.5 1.6 5.6 1.6s5.6-.7 5.6-1.6V20c0 .9-2.5 1.6-5.6 1.6S.6 20.9.6 20z" fill="url(#gvB)"/><g transform="rotate(40 7 10)"><rect x="10.4" y="8.9" width="11.6" height="2.8" rx="1.4" fill="url(#gvG)"/><circle cx="10.9" cy="10.3" r="1.35" fill="#e0861a"/><rect x="4.1" y="5.2" width="5.8" height="9.6" rx="1" fill="url(#gvG)"/><rect x="3.3" y="3.2" width="7.4" height="2.6" rx="1.3" fill="#ffd24a"/><rect x="3.3" y="14.2" width="7.4" height="2.6" rx="1.3" fill="#f3b326"/><rect x="4.1" y="5.7" width="5.8" height=".7" fill="#c97a12"/><rect x="4.1" y="13.6" width="5.8" height=".7" fill="#c97a12"/></g></svg>';
 const gavelsOn = evId => Object.values(state.gavels).filter(g => g.eventId === evId);
 function reactBar(evId) {
   const counts = { risa: 0, meh: 0, enfado: 0 }; let mine = null;
   for (const [id, r] of Object.entries(state.reactions)) {
     if (r.eventId !== evId || !(r.r in counts)) continue;
     counts[r.r]++; if (r.uid === store.voter) mine = r.r;
+  }
+  const ev = state.events[evId];
+  if (ev && ev.pending) {
+    const ap = validApprovals(evId, ev);
+    if (ap.length < NEED_APPROVALS) {
+      const mine2 = !!state.approvals[`${evId}_${store.voter}`];
+      return `<div class="reacts"><button type="button" class="${mine2 ? 'on' : ''} has" data-approve="${esc(evId)}" aria-label="aprobar bajada">✅<span>${ap.length}/${NEED_APPROVALS}</span></button></div>`;
+    }
   }
   return `<div class="reacts">` + REACTS.map(([k, e]) =>
     `<button type="button" class="${mine === k ? 'on' : ''} ${counts[k] ? 'has' : ''}" data-react="${k}" data-ev="${esc(evId)}" aria-label="${k}">${e}${counts[k] ? `<span>${counts[k]}</span>` : ''}</button>`).join('') +
@@ -591,6 +770,7 @@ async function toggleReact(evId, k) {
 
 function renderMotivos() {
   const calc = calcMotivos(); const people = activePeople();
+  const fxNow = activeEffects();
   if (!people.length) return isMaster()
     ? `<div class="card"><p>No hay personas todavía.</p><button class="btn pri" onclick="document.getElementById('btnSettings').click()">Añadir personas</button></div>`
     : `<div class="card"><p>El máster todavía no ha añadido personas.</p></div>`;
@@ -599,18 +779,19 @@ function renderMotivos() {
     const c = calc[p.id] || { p: 0, hist: [] }; const pos = listPos(c.p, PER1);
     by[pos.i].push({ ...p, ...c, ...pos, last: [...c.hist].reverse().find(h => !h.virtual) });
   }
-  return LISTS.map((L, i) => {
+  return cardBanner() + LISTS.map((L, i) => {
     const arr = by[i].sort((a, b) => b.p - a.p || a.name.localeCompare(b.name, 'es'));
     const rows = arr.map(x => {
       const dots = i < 2
         ? Array.from({ length: PER1 }, (_, k) => `<span class="dot ${k < x.inList ? 'f' : ''}"></span>`).join('')
         : `<span>${x.p} pts</span>`;
       const last = x.last
-        ? `<span class="${x.last.delta > 0 ? 'up' : 'down'}">${x.last.delta > 0 ? '▲' : '▼'}</span> ${esc(x.last.reason || '(sin motivo)')}`
+        ? (x.last.pendingOpen ? '<span class="muted">⏳</span>' : `<span class="${x.last.delta > 0 ? 'up' : 'down'}">${x.last.delta > 0 ? '▲' : '▼'}</span>`) + ` ${esc(x.last.reason || '(sin motivo)')}`
         : 'Sin motivos todavía';
+      const badges = (fxNow.immune[x.id] ? ' 🛡️' : '') + (fxNow.judge[x.id] ? ' 👑' : '');
       return `<div class="pcard" data-person="${esc(x.id)}">
         <div class="av">${avatar(x.name)}</div>
-        <div class="pmain"><div class="pname"><span>${esc(x.name)}</span><span class="dots">${dots}</span></div>
+        <div class="pmain"><div class="pname"><span>${esc(x.name)}${badges}</span><span class="dots">${dots}</span></div>
         <div class="lastrow"><div class="plast">${last}</div>${x.last ? reactBar(x.last.id) : ''}</div></div></div>`;
     }).join('');
     return `<section class="list l-${L.id}"><div class="lhead"><span>${L.name}</span><small>${arr.length}</small></div>
@@ -619,10 +800,32 @@ function renderMotivos() {
 }
 
 function resultsCard(title, date) {
-  const r = dayTally(date);
-  return `<div class="card"><h3>${title}</h3>` + (r.length
-    ? r.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(state.people[x.id].name)}</span><span>+${x.pts}</span></div>`).join('')
-    : '<p class="muted">Nadie votó.</p>') + `</div>`;
+  const r = dayTally(date), g = gameOf(date), inv = isInverted(date);
+  const head = g ? `🎮 ${GAMES[g].e} ${GAMES[g].n} · ${title}` : inv ? `🔄 ¡Día invertido! · ${title}` : title;
+  const note = inv ? '<p class="muted" style="margin:0 0 8px">Sorpresa: hoy los MENOS votados se llevan los puntos.</p>' : '';
+  return `<div class="card"><h3>${head}</h3>${note}` + (r.length
+    ? r.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(pname(x.id))}</span><span><span class="muted">${esc(x.label || '')}</span> · +${x.pts}</span></div>`).join('')
+    : `<p class="muted">${g ? 'Nadie jugó.' : 'Nadie votó.'}</p>`) + `</div>`;
+}
+// Historial: días anteriores con sus 3 preguntas, el más votado de cada una y el top 5
+function pastDays() {
+  const t = today(), cm = canonMap();
+  const dates = [...new Set([...Object.keys(state.days), ...Object.values(state.scores).map(x => x.date)])]
+    .filter(d => d && d < t && dayTally(d).length).sort().reverse().slice(0, 14);
+  if (!dates.length) return '';
+  return `<div class="card"><h3>Días anteriores</h3>` + dates.map(d => {
+    const g = gameOf(d), inv = isInverted(d);
+    let body = '';
+    if (g) body = `<div style="margin:8px 0"><b>${GAMES[g].e} ${esc(GAMES[g].n)}</b></div>`;
+    else body = ((state.days[d] || {}).qs || []).map((q, i) => {
+      const n = {}; for (const v of validVotes()) if (v.date === d && v.q === i && state.people[v.personId]) { const k = cm[v.personId] || v.personId; n[k] = (n[k] || 0) + 1; }
+      const max = Math.max(0, ...Object.values(n)); const win = Object.keys(n).filter(k => n[k] === max).map(pname);
+      return `<div style="margin:8px 0"><div class="muted" style="font-size:14px">${i + 1}. ${esc(q)}</div><div>→ <b>${win.length ? esc(win.join(', ')) : '—'}</b>${max ? ` <span class="muted">(${max} voto${max === 1 ? '' : 's'})</span>` : ''}</div></div>`;
+    }).join('');
+    const top = dayTally(d).map(x => `${x.rank + 1}. ${esc(pname(x.id))} (${esc(x.label || '')}) +${x.pts}`).join(' · ');
+    const label = new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-weight:700">${esc(label)}${g ? ' · 🎮' : inv ? ' · 🔄 invertido' : ''}</summary>${body}<div class="muted" style="font-size:13px;margin-top:6px">${inv ? 'Puntos para los menos votados: ' : 'Top: '}${top || '—'}</div></details>`;
+  }).join('') + `</div>`;
 }
 function renderPreguntas() {
   const people = activePeople(); const t = today(); const day = state.days[t]; const ph = phase();
@@ -630,11 +833,15 @@ function renderPreguntas() {
   if (!people.length) {
     html += `<div class="card"><p>${isMaster() ? 'Añade personas en ⚙️ para poder votar.' : 'El máster todavía no ha añadido personas.'}</p></div>`;
   } else if (ph === 'antes') {
-    html += `<div class="card"><h3>Preguntas de hoy</h3><p>Las preguntas de hoy salen a las ${OPEN_H}:00.</p></div>`;
-    if (validVotes().some(v => v.date === prevDay(t))) html += resultsCard('Resultados de ayer', prevDay(t));
+    html += gameOf(t) ? `<div class="card"><h3>🎮 Hoy toca minijuego</h3><p>Empieza a las ${OPEN_H}:00. Un solo intento.</p></div>`
+                      : `<div class="card"><h3>Preguntas de hoy</h3><p>Las preguntas de hoy salen a las ${OPEN_H}:00.</p></div>`;
+    if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
   } else if (ph === 'cerrada') {
-    html += resultsCard(hourPhase() === 'abierta' ? 'Resultados de hoy · ya han votado todos' : 'Resultados de hoy', t);
-    html += `<p class="muted" style="text-align:center;margin:-4px 0 14px">Mañana a las ${OPEN_H}:00, nuevas preguntas.</p>`;
+    html += resultsCard(hourPhase() === 'abierta' ? (gameOf(t) ? 'Resultados de hoy · ya han jugado todos' : 'Resultados de hoy · ya han votado todos') : 'Resultados de hoy', t);
+    html += `<p class="muted" style="text-align:center;margin:-4px 0 14px">Mañana a las ${OPEN_H}:00, nuevo reto.</p>`;
+  } else if (gameOf(t)) {
+    html += gameCard(t);
+    if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
   } else if (!day) {
     html += `<div class="card"><p class="muted">Cargando las preguntas de hoy…</p></div>`;
   } else {
@@ -648,8 +855,10 @@ function renderPreguntas() {
         <select data-vote="${i}">${opts}</select>
         <p class="ok" ${myVote ? '' : 'hidden'}>✓ Votado</p></div>`;
     }).join('') + `<p class="muted" style="margin-top:14px">🔒 Votación secreta. Han votado ${votersDone(t).length} de ${voterGroups().length}. Los resultados salen cuando hayan votado todos, o a las ${CLOSE_H}:00 como tarde.</p></div>`;
-    if (validVotes().some(v => v.date === prevDay(t))) html += resultsCard('Resultados de ayer', prevDay(t));
+    if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
   }
+
+  html += pastDays();
 
   // listas del ámbito 2
   const tot = calcPreguntas(); const P = per2(); const by = [[], [], []];
@@ -674,9 +883,9 @@ function renderPreguntas() {
 }
 
 function updateBadge() {
-  const b = $('#qBadge'); const t = today(); const day = state.days[t];
+  const b = $('#qBadge'); const t = today(); const day = state.days[t] || (gameOf(t) ? {} : null);
   if (!store || !day || !activePeople().length || phase() !== 'abierta') { b.hidden = true; return; }
-  const left = [0, 1, 2].filter(i => !voteOf(`${t}_${i}_${store.voter}`)).length;
+  const left = gameOf(t) ? (state.scores[`${t}_${store.voter}`] ? 0 : 1) : [0, 1, 2].filter(i => !voteOf(`${t}_${i}_${store.voter}`)).length;
   b.hidden = !left; b.textContent = left;
 }
 
@@ -684,7 +893,11 @@ function render() {
   if (!store) return;
   const keepQ = $('#newQ') ? $('#newQ').value : '';
   if (view === 'motiboak') $('#view-motiboak').innerHTML = renderMotivos();
-  else if (view === 'galderak') { $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ; }
+  else if (view === 'galderak') {
+    const openD = [...document.querySelectorAll('#view-galderak details[open] summary')].map(x => x.textContent);
+    $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ;
+    document.querySelectorAll('#view-galderak details summary').forEach(x => { if (openD.includes(x.textContent)) x.parentElement.open = true; });
+  }
   else renderChat();
   updateBadge(); updateChatBadge();
   if ($('#dlgHist').open && openHist) showHist(openHist);
@@ -845,6 +1058,228 @@ $('#view-txat').addEventListener('click', async e => {
   if (await askConfirm('¿Borrar este mensaje?')) { await store.del('messages', id); toast('Mensaje borrado'); }
 });
 
+/* ======================= minijuegos ======================= */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const GAMES = {
+  reflejos: { e: '⚡', n: 'Reflejos', d: 'Toca en cuanto la pantalla se ponga verde. 3 rondas; gana la media más rápida. Si tocas antes, +1000 ms.', better: 'low', fmt: v => `${v} ms` },
+  crono: { e: '⏱️', n: 'Para en 10 s', d: 'Arranca el cronómetro y páralo lo más cerca posible de 10,00 s. A los 3 segundos se esconde.', better: 'low', fmt: (v, raw) => raw != null ? `${(raw / 1000).toFixed(2)} s` : `a ${(v / 1000).toFixed(2)} s` },
+  machaca: { e: '👆', n: 'Machaca botones', d: 'Toca la pantalla todas las veces que puedas en 10 segundos.', better: 'high', fmt: v => `${v} toques` },
+  memoria: { e: '🧠', n: 'Memoria', d: 'Repite la secuencia de colores. Cada ronda se alarga uno. Gana la secuencia más larga.', better: 'high', fmt: v => `${v} colores` },
+  diana: { e: '🎯', n: 'Diana', d: 'Toca 8 veces la diana que se mueve, lo más rápido posible. Cada fallo suma 0,5 s.', better: 'low', fmt: v => `${(v / 1000).toFixed(2)} s` }
+};
+const RUN = {
+  async reflejos(box) {
+    const times = [];
+    for (let r = 0; r < 3; r++) {
+      times.push(await new Promise(res => {
+        let go = 0, done = false;
+        box.style.background = '#6e1f1f'; box.innerHTML = `<div class="gbig">Espera…</div><div class="muted">Ronda ${r + 1}/3 · toca cuando se ponga verde</div>`;
+        const tid = setTimeout(() => { go = performance.now(); box.style.background = '#1f7a3d'; box.innerHTML = '<div class="gbig">¡YA!</div>'; }, 1500 + Math.random() * 2500);
+        box.onpointerdown = () => {
+          if (done) return; done = true;
+          if (!go) { clearTimeout(tid); box.innerHTML = '<div class="gbig">¡Pronto!</div><div class="muted">+1000 ms</div>'; setTimeout(() => res(1000), 900); }
+          else { const ms = Math.round(performance.now() - go); box.innerHTML = `<div class="gbig">${ms} ms</div>`; setTimeout(() => res(Math.min(ms, 1000)), 800); }
+        };
+      }));
+    }
+    box.onpointerdown = null; box.style.background = '';
+    return { score: Math.round(times.reduce((a, b) => a + b, 0) / times.length) };
+  },
+  crono(box) {
+    return new Promise(res => {
+      box.innerHTML = '<div class="gbig">0.00</div><div class="muted">Toca para empezar</div>';
+      let st = 0, raf = 0;
+      const big = box.querySelector('.gbig'), info = box.querySelector('.muted');
+      const tick = () => { const t = (performance.now() - st) / 1000; big.textContent = t < 3 ? t.toFixed(2) : '??.??'; raf = requestAnimationFrame(tick); };
+      box.onpointerdown = () => {
+        if (!st) { st = performance.now(); info.textContent = 'Toca para parar en 10,00 s'; tick(); return; }
+        cancelAnimationFrame(raf); box.onpointerdown = null;
+        const raw = Math.round(performance.now() - st), diff = Math.abs(raw - 10000);
+        big.textContent = (raw / 1000).toFixed(2) + ' s'; info.textContent = `A ${(diff / 1000).toFixed(2)} s de 10`;
+        setTimeout(() => res({ score: diff, raw }), 1200);
+      };
+    });
+  },
+  async machaca(box) {
+    for (const n of [3, 2, 1]) { box.innerHTML = `<div class="gbig">${n}</div><div class="muted">Prepárate…</div>`; await sleep(700); }
+    return new Promise(res => {
+      let n = 0; const end = performance.now() + 10000;
+      box.innerHTML = '<div class="gbig">0</div><div class="muted">¡Toca, toca, toca!</div>';
+      const big = box.querySelector('.gbig'), info = box.querySelector('.muted');
+      box.onpointerdown = e => { e.preventDefault(); if (performance.now() < end) { n++; big.textContent = n; } };
+      const iv = setInterval(() => {
+        const left = Math.max(0, end - performance.now()); info.textContent = (left / 1000).toFixed(1) + ' s';
+        if (!left) { clearInterval(iv); box.onpointerdown = null; info.textContent = '¡Tiempo!'; setTimeout(() => res({ score: n }), 900); }
+      }, 100);
+    });
+  },
+  async memoria(box) {
+    const cols = ['#2fbf71', '#f2c230', '#e04848', '#3b82f6'];
+    box.innerHTML = `<div class="muted" id="memInfo">Mira la secuencia</div><div class="mem">${cols.map((c, i) => `<button type="button" data-p="${i}" style="background:${c}"></button>`).join('')}</div>`;
+    const pads = [...box.querySelectorAll('.mem button')], info = box.querySelector('#memInfo'), seq = [];
+    const flash = async (i, ms) => { pads[i].classList.add('lit'); await sleep(ms); pads[i].classList.remove('lit'); await sleep(ms * 0.4); };
+    while (seq.length < 40) {
+      seq.push(Math.floor(Math.random() * 4));
+      info.textContent = `Mira… (${seq.length})`; box.classList.add('lock'); await sleep(600);
+      const sp = Math.max(220, 520 - seq.length * 20);
+      for (const i of seq) await flash(i, sp);
+      box.classList.remove('lock'); info.textContent = '¡Tu turno!';
+      const ok = await new Promise(res => {
+        let k = 0;
+        box.onpointerdown = e => {
+          const b = e.target.closest('[data-p]'); if (!b) return;
+          const i = +b.dataset.p; b.classList.add('lit'); setTimeout(() => b.classList.remove('lit'), 150);
+          if (i !== seq[k]) { box.onpointerdown = null; res(false); return; }
+          if (++k === seq.length) { box.onpointerdown = null; res(true); }
+        };
+      });
+      if (!ok) { info.textContent = `¡Fallo! Has llegado a ${seq.length - 1}`; await sleep(1200); return { score: seq.length - 1 }; }
+      info.textContent = '¡Bien!'; await sleep(400);
+    }
+    return { score: seq.length };
+  },
+  diana(box) {
+    return new Promise(res => {
+      box.innerHTML = '<div class="muted" id="dInfo">Toca para empezar</div><div class="dtarget" hidden></div>';
+      const t = box.querySelector('.dtarget'), info = box.querySelector('#dInfo');
+      let st = 0, hits = 0, pen = 0, iv = 0, guard = 0;
+      const move = () => { t.style.left = Math.random() * (box.clientWidth - 64) + 'px'; t.style.top = Math.random() * (box.clientHeight - 64) + 'px'; };
+      const finish = ms => { clearInterval(iv); clearTimeout(guard); box.onpointerdown = null; t.hidden = true; info.textContent = `¡${(ms / 1000).toFixed(2)} s!`; setTimeout(() => res({ score: ms }), 1000); };
+      box.onpointerdown = e => {
+        if (!st) { st = performance.now(); t.hidden = false; move(); iv = setInterval(move, 700); guard = setTimeout(() => finish(60000), 60000); info.textContent = '0/8'; return; }
+        if (e.target === t) { hits++; info.textContent = `${hits}/8`; move(); if (hits >= 8) finish(Math.round(performance.now() - st + pen)); }
+        else { pen += 500; info.textContent = `${hits}/8 · fallo +0,5 s`; }
+      };
+    });
+  }
+};
+async function playGame(date) {
+  const gid = gameOf(date), G = GAMES[gid]; if (!G) return;
+  const id = `${date}_${store.voter}`;
+  if (state.scores[id]) { toast('Ya has jugado hoy'); return; }
+  if (phase() !== 'abierta') { toast('El minijuego está cerrado'); return; }
+  if (!await askConfirm(`${G.e} ${G.n}: solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado. ¿Empezar?`)) return;
+  try { await store.put('scores', id, { date, uid: store.voter, name: me.name || '', game: gid, score: null, at: Date.now() }); }
+  catch (e) { console.error(e); toast('No se pudo empezar'); return; }
+  const d = $('#dlgGame'), box = $('#gameBox');
+  $('#gameTitle').textContent = `${G.e} ${G.n}`; $('#gameDesc').textContent = G.d; $('#gameClose').hidden = true;
+  box.innerHTML = ''; box.style.background = ''; d.showModal();
+  let r;
+  try { r = await RUN[gid](box); } catch (e) { console.error(e); r = { score: G.better === 'low' ? 999999 : 0 }; }
+  try { await store.patch('scores', id, { score: r.score, ...(r.raw != null ? { raw: r.raw } : {}), at: Date.now() }); }
+  catch (e) { console.error(e); toast('No se pudo guardar el resultado'); }
+  box.innerHTML = `<div class="gbig">${esc(G.fmt(r.score, r.raw))}</div><div class="muted">¡Guardado! El ranking sale cuando hayan jugado todos, o a las ${CLOSE_H}:00.</div>`;
+  $('#gameClose').hidden = false;
+}
+$('#gameClose').addEventListener('click', () => { $('#dlgGame').close(); render(); });
+$('#dlgGame').addEventListener('cancel', e => { if ($('#gameClose').hidden) e.preventDefault(); });
+function gameCard(t) {
+  const gid = gameOf(t), G = GAMES[gid], mine = state.scores[`${t}_${store.voter}`];
+  return `<div class="card"><h3>🎮 Hoy toca minijuego</h3><p style="font-size:22px;font-weight:900;margin:0 0 4px">${G.e} ${esc(G.n)}</p><p class="muted" style="margin:0 0 12px">${esc(G.d)}</p>` +
+    (mine ? `<p class="ok" style="font-size:15px">✓ Ya has jugado${typeof mine.score === 'number' ? ': ' + esc(G.fmt(mine.score, mine.raw)) : ' (lo dejaste a medias)'}</p>`
+          : `<button class="btn pri" style="width:100%" data-play="${esc(t)}">Jugar · 1 intento</button>`) +
+    `<p class="muted" style="margin-top:12px">🔒 Los resultados de los demás no se ven hasta el final. Han jugado ${votersDone(t).length} de ${voterGroups().length}. Ranking cuando hayan jugado todos, o a las ${CLOSE_H}:00.</p></div>`;
+}
+
+/* ======================= cartas del destino ======================= */
+function activeEffects() {
+  const now = Date.now(), fx = cardEffects(), immune = {}, judge = {};
+  for (const [pid, ws] of Object.entries(fx.immune)) if (ws.some(([a, b]) => now >= a && now < b)) immune[pid] = true;
+  for (const j of fx.judge) if (now >= j.from && now < j.to && j.holder) judge[j.holder] = true;
+  return { immune, judge };
+}
+const myCards = () => Object.entries(state.cards).filter(([, c]) => !c.used && Date.now() < (c.expiresAt || 0) && (c.toUids || []).includes(store.voter));
+function cardBanner() {
+  const now = Date.now();
+  const mine = myCards();
+  let html = mine.map(([id, c]) => { const C = CARDS[c.type] || { e: '🎲', n: c.type, d: () => '' };
+    const h = Math.max(0, Math.round((c.expiresAt - now) / 36e5));
+    return `<div class="card" style="border-color:var(--horia);background:linear-gradient(135deg,#2a2614,#1b1d21)">
+      <h3 style="color:var(--horia)">🎲 Carta del destino · ¡para ti!</h3>
+      <p style="margin:0 0 4px;font-size:20px;font-weight:900">${C.e} ${esc(C.n)}</p>
+      <p class="muted" style="margin:0 0 10px">${esc(C.d(c))} Caduca en ${h} h.</p>
+      <button class="btn pri" style="width:100%" data-usecard="${esc(id)}">Usar carta</button></div>`; }).join('');
+  // última carta del grupo (de otro), si es reciente
+  const recent = Object.values(state.cards).filter(c => !(c.toUids || []).includes(store.voter) && now - (c.usedAt || c.at) < DAY).sort((a, b) => (b.usedAt || b.at) - (a.usedAt || a.at))[0];
+  if (recent && !mine.length) { const C = CARDS[recent.type] || { e: '🎲', n: recent.type };
+    html += `<div class="card" style="padding:10px 14px"><span class="muted">🎲 ${esc(recent.toName)} ${recent.used ? `ha usado ${C.e} ${esc(C.n)}${recent.targetPersonId && recent.type !== 'caos' ? ' con ' + esc(pname(recent.targetPersonId)) : recent.type === 'caos' && recent.targetPersonId ? ': +1 a ' + esc(pname(recent.targetPersonId)) : ''}` : `tiene una carta del destino sin usar…`}</span></div>`; }
+  return html;
+}
+async function useCard(id) {
+  const c = state.cards[id]; if (!c || c.used) return;
+  const C = CARDS[c.type]; if (!C) return;
+  const holder = personOfName(me.name); const fx = activeEffects();
+  let target = null;
+  if (C.target) {
+    const opts = activePeople().filter(p => C.target === 'any' || p.id !== holder).filter(p => c.type !== 'intercambio' || !fx.immune[p.id]);
+    target = await pickPerson(`${C.e} ${C.n}: elige a quién`, opts);
+    if (!target) return;
+  } else if (c.type === 'caos') target = c.caosPersonId || null;
+  const what = c.type === 'limpieza' ? `quitar ${c.amount || 1} a ${pname(target)}` : c.type === 'francotirador' ? `sumar +1 a ${pname(target)}`
+    : c.type === 'intercambio' ? `cambiar tus puntos con ${pname(target)}` : c.type === 'inmunidad' ? `activar ${c.days || 2} días de inmunidad`
+    : c.type === 'juez' ? 'ser juez 24 h (mazazos dobles)' : 'lanzar el caos';
+  if (!await askConfirm(`${C.e} ¿Usar la carta para ${what}?`)) return;
+  try {
+    await store.patch('cards', id, { used: true, usedAt: Date.now(), usedBy: store.voter, ...(target ? { targetPersonId: target } : {}) });
+    const msg = c.type === 'caos' ? `🎲 ${me.name} ha lanzado ${C.e} Caos… ¡+1 para @${pname(target)}!`
+      : `🎲 ${me.name} ha usado ${C.e} ${C.n}${target ? ` con @${pname(target)}` : ''}${c.type === 'limpieza' ? ` (−${c.amount || 1})` : c.type === 'francotirador' ? ' (+1)' : c.type === 'inmunidad' ? ` (${c.days || 2} días)` : ''}`;
+    store.put('messages', uid(), { text: msg, by: me.name || '', byUid: store.voter, at: Date.now() }).catch(() => {});
+    toast('¡Carta usada!');
+  } catch (e) { console.error(e); toast('No se pudo usar la carta'); }
+}
+function pickPerson(title, people) {
+  return new Promise(res => {
+    const d = $('#dlgPick');
+    $('#pickTitle').textContent = title;
+    $('#pickList').innerHTML = people.map(p => `<button class="btn" style="width:100%;margin:0 0 8px;text-align:left" data-pick="${esc(p.id)}">${esc(p.name)}</button>`).join('') || '<p class="muted">No hay a quién elegir.</p>';
+    const done = v => { d.onclose = null; if (d.open) d.close(); res(v); };
+    $('#pickList').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) done(b.dataset.pick); };
+    d.onclose = () => res(null);
+    d.showModal();
+  });
+}
+
+/* ======================= estadísticas ======================= */
+const MEDALS = ['🥇', '🥈', '🥉'];
+function podium(title, rows, fmt) {
+  const top = rows.filter(r => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 3);
+  return `<div class="card"><h3>${title}</h3>` + (top.length ? top.map((r, i) => `<div class="rank"><span>${MEDALS[i]} ${esc(r.name)}</span><span class="muted">${fmt(r)}</span></div>`).join('') : '<p class="muted">Nada todavía.</p>') + `</div>`;
+}
+function renderStats() {
+  const now = Date.now(), wk = now - 7 * DAY, cm = canonMap();
+  const calc = calcMotivos(); const people = activePeople();
+  // semana
+  const pts = people.map(p => ({ name: p.name, v: (calc[p.id] || { hist: [] }).hist.filter(h => h.at >= wk && h.after > h.before).reduce((s, h) => s + (h.after - h.before), 0) }));
+  const owner = {}; for (const [id, e] of Object.entries(state.events)) owner[id] = cm[e.personId] || e.personId;
+  const gvW = {}; for (const g of Object.values(state.gavels)) if (g.at >= wk && owner[g.eventId]) gvW[owner[g.eventId]] = (gvW[owner[g.eventId]] || 0) + 1;
+  const tops = {}; for (let k = 0; k < 7; k++) { const d = new Date(now - k * DAY); const ds = dkey(d); if (ds === today() && phase() !== 'cerrada') continue; for (const x of dayTally(ds)) if (x.rank === 0) tops[x.id] = (tops[x.id] || 0) + 1; }
+  const authors = {}; for (const e of Object.values(state.events)) if (e.at >= wk && e.by) authors[e.by] = (authors[e.by] || 0) + 1;
+  // récords
+  const beltza = people.map(p => { let best = 0, start = null;
+    for (const h of (calc[p.id] || { hist: [] }).hist) { const inB = listPos(h.after, PER1).i === 2, wasB = listPos(h.before, PER1).i === 2;
+      if (inB && !wasB) start = h.at; if (!inB && wasB && start) { best = Math.max(best, h.at - start); start = null; } }
+    if (start) best = Math.max(best, now - start); return { name: p.name, v: best }; });
+  const risas = {}; for (const r of Object.values(state.reactions)) if (r.r === 'risa') risas[r.eventId] = (risas[r.eventId] || 0) + 1;
+  const topRisa = Object.entries(risas).filter(([id]) => state.events[id]).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([id, n]) => ({ name: `${pname(cm[state.events[id].personId] || state.events[id].personId)}: «${(state.events[id].reason || '').slice(0, 40)}»`, v: n }));
+  const given = {}; for (const g of Object.values(state.gavels)) { const n = (state.members[g.uid] || {}).name || '¿?'; given[n] = (given[n] || 0) + 1; }
+  const cards = Object.values(state.cards).sort((a, b) => b.at - a.at).slice(0, 6).map(c => { const C = CARDS[c.type] || { e: '🎲', n: c.type };
+    const st = c.used ? (c.targetPersonId ? `usada → ${esc(pname(c.targetPersonId))}` : 'usada') : (Date.now() < c.expiresAt ? 'sin usar' : 'caducada');
+    return `<div class="rank"><span>${C.e} ${esc(C.n)} · ${esc(c.toName)}</span><span class="muted">${st}</span></div>`; }).join('');
+  const days = ms => { const d = ms / DAY; return d >= 1 ? `${d.toFixed(1)} días` : `${Math.round(ms / 36e5)} h`; };
+  return `<p class="muted" style="margin:0 0 10px">Últimos 7 días</p>` +
+    podium('Más puntos sumados', pts, r => `+${r.v}`) +
+    podium('Más mazazos recibidos', Object.entries(gvW).map(([id, v]) => ({ name: pname(id), v })), r => `${r.v} 🔨`) +
+    podium('Más veces nº 1 del día', Object.entries(tops).map(([id, v]) => ({ name: pname(id), v })), r => `${r.v} día${r.v === 1 ? '' : 's'}`) +
+    podium('Más motivos apuntados', Object.entries(authors).map(([name, v]) => ({ name, v })), r => `${r.v}`) +
+    `<p class="muted" style="margin:16px 0 10px">Récords</p>` +
+    podium('Más tiempo seguido en la Beltza', beltza, r => days(r.v)) +
+    podium('Motivos con más 😂', topRisa, r => `${r.v} 😂`) +
+    podium('Más mazazos dados', Object.entries(given).map(([name, v]) => ({ name, v })), r => `${r.v} 🔨`) +
+    `<div class="card"><h3>Cartas del destino</h3>${cards || '<p class="muted">Todavía no ha salido ninguna.</p>'}</div>`;
+}
+$('#btnStats').addEventListener('click', () => { if (!store) return; $('#statsBody').innerHTML = renderStats(); $('#dlgStats').showModal(); });
+
 /* ======================= historial ======================= */
 let openHist = null;
 function showHist(pid) {
@@ -857,16 +1292,16 @@ function showHist(pid) {
   $('#histList').innerHTML = c.hist.slice().reverse().map(h => {
     const a = listPos(h.before, PER1).i, b = listPos(h.after, PER1).i;
     const change = a !== b ? `<span class="chip ${LISTS[b].id}">→ ${LISTS[b].name}</span>` : '';
-    const eff = h.after - h.before;
-    const sign = h.delta > 0 ? `<span class="up">▲ +1</span>` : (eff === 0 ? `<span class="down">▼ −1</span> <span class="muted">(ya en 0)</span>` : `<span class="down">▼ −1</span>`);
-    if (h.virtual) return `<div class="hist"><div>${sign}${change}</div><div class="lastrow" style="margin:4px 0"><span style="flex:none">${GAVEL}</span><div style="flex:1;min-width:0">${esc(h.reason)}</div></div>
+    const sign = signOf(h);
+    if (h.virtual) return `<div class="hist"><div>${sign}${change}</div><div class="lastrow" style="margin:4px 0">${h.gavel ? `<span style="flex:none">${GAVEL}</span>` : ''}<div style="flex:1;min-width:0">${esc(h.reason)}</div></div>
       <div class="meta"><span>${fmtDate(h.at)}</span></div></div>`;
     return `<div class="hist"><div>${sign}${change}</div><div class="lastrow" style="margin:4px 0"><div style="flex:1;min-width:0">${esc(h.reason || '(sin motivo)')}</div>${reactBar(h.id)}</div>
-      <div class="meta"><span>${fmtDate(h.at)}${h.by ? ' · ' + esc(h.by) : ''}</span>${isMaster() ? `<span><button class="linkbtn" data-editev="${esc(h.id)}">Editar</button> · <button class="linkbtn" data-delev="${esc(h.id)}">Borrar</button></span>` : ''}</div></div>`;
+      <div class="meta"><span>${fmtDate(h.createdAt || h.at)}${h.by ? ' · ' + esc(h.by) : ''}${h.approved ? ' · ✅ aprobada' : ''}</span>${isMaster() ? `<span><button class="linkbtn" data-editev="${esc(h.id)}">Editar</button> · <button class="linkbtn" data-delev="${esc(h.id)}">Borrar</button></span>` : ''}</div></div>`;
   }).join('') || '<p class="muted">Sin motivos todavía.</p>';
   if (!$('#dlgHist').open) $('#dlgHist').showModal();
 }
 $('#histList').addEventListener('click', async e => {
+  const ab = e.target.closest('[data-approve]'); if (ab) { approveEvent(ab.dataset.approve); return; }
   const gb = e.target.closest('[data-gavel]'); if (gb) { toggleGavel(gb.dataset.gavel); return; }
   const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
   if (e.target.dataset.editev) { openNew(e.target.dataset.editev); return; }
@@ -915,8 +1350,9 @@ async function addEvent(delta) {
       await store.patch('events', editingId, { personId, delta, reason, editedAt: Date.now() });
       $('#dlgNew').close(); toast('Motivo editado');
     } else {
-      await store.put('events', uid(), { personId, delta, reason, by: me.name || '', byUid: store.voter, at: Date.now() });
-      $('#dlgNew').close(); toast(delta > 0 ? '▲ Sube un punto' : '▼ Baja un punto');
+      const pending = delta < 0 && !isMaster();
+      await store.put('events', uid(), { personId, delta, reason, by: me.name || '', byUid: store.voter, at: Date.now(), ...(pending ? { pending: true } : {}) });
+      $('#dlgNew').close(); toast(delta > 0 ? '▲ Sube un punto' : pending ? `⏳ Bajada propuesta: necesita ${NEED_APPROVALS} ✅` : '▼ Baja un punto');
     }
   } catch (e) { toast('No se pudo guardar'); console.error(e); }
   finally { $('#btnUp').disabled = $('#btnDown').disabled = false; }
@@ -948,8 +1384,10 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
   }, { passive: true });
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome') d.close(); }));
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome' && d.id !== 'dlgGame') d.close(); }));
 $('#view-motiboak').addEventListener('click', e => {
+  const ab = e.target.closest('[data-approve]'); if (ab) { approveEvent(ab.dataset.approve); return; }
+  const ub = e.target.closest('[data-usecard]'); if (ub) { useCard(ub.dataset.usecard); return; }
   const gb = e.target.closest('[data-gavel]'); if (gb) { toggleGavel(gb.dataset.gavel); return; }
   const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
   const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person);
@@ -965,6 +1403,7 @@ $('#view-galderak').addEventListener('change', async e => {
   } catch (err) { toast('No se pudo votar'); console.error(err); }
 });
 $('#view-galderak').addEventListener('click', async e => {
+  const pb = e.target.closest('[data-play]'); if (pb) { playGame(pb.dataset.play); return; }
   if (e.target.dataset.delq && isMaster()) {
     if (await askConfirm('¿Borrar esta pregunta del banco?')) { await store.del('questions', e.target.dataset.delq); toast('Pregunta borrada'); }
     return;
