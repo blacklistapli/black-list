@@ -1,6 +1,7 @@
 // Notificaciones de BLACK LIST. Lo ejecuta .github/workflows/daily-push.yml
 //   morning  → 10:00 Madrid: aviso de preguntas (solo a quien aún no ha votado; abren a las 8:00)
 //   reminder → 19:30 Madrid: recordatorio (solo a quien le falte alguna pregunta)
+//   auto     → para cron-job.org cada 15 min: hace lo que toque según la hora
 //   card     → manual: reparte ya una carta del destino en cada grupo (para probar)
 //   (en 'results', entre 10:00 y 20:00, también se reparten las cartas del destino cada 2-3 días)
 //   chat     → cada 3 h (9-21 h): resumen de mensajes sin leer, destacando menciones
@@ -27,10 +28,20 @@ const TIMED = { morning: { at: H(10), until: H(12) }, reminder: { at: H(19) + 30
 const EARLY = 25 * 60;
 const FORCE = process.env.FORCE === '1' || process.env.FORCE === 'true';
 const mode = (process.env.MODE || '').trim();
-if (!['morning', 'reminder', 'results', 'chat', 'card'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
+if (!['morning', 'reminder', 'results', 'chat', 'card', 'auto'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
 let now = madrid();
+// 'auto' (lo usa cron-job.org cada 15 min): hace todo lo que toque según la hora de Madrid
+const modes = new Set(mode === 'auto' ? [] : [mode]);
+if (mode === 'auto') {
+  const s = now.secs, hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60;
+  if (s >= H(10) - 120 && s < H(12)) modes.add('morning');
+  if (s >= H(19) + 28 * 60 && s < H(20)) modes.add('reminder');
+  if (s >= H(8) && s < H(20) + 40 * 60) modes.add('results');
+  if ([9, 12, 15, 18, 21].includes(hh) && mm < 15) modes.add('chat');
+  if (!modes.size) { console.log(`auto: nada que hacer (${now.label} Madrid).`); process.exit(0); }
+}
 
-if (!FORCE && TIMED[mode]) {
+if (!FORCE && mode !== 'auto' && TIMED[mode]) {
   const t = TIMED[mode];
   if (now.secs < t.at - EARLY || now.secs >= t.until) { console.log(`${mode}: no toca (${now.label} Madrid).`); process.exit(0); }
   const wait = t.at - now.secs;
@@ -41,7 +52,7 @@ if (!FORCE && mode === 'results' && (now.secs < H(8) || now.secs >= H(20) + 40 *
   console.log(`results: no toca (${now.label} Madrid).`); process.exit(0);
 }
 const date = now.date;
-console.log(`Modo: ${mode} · ${date} ${now.label} (Madrid)`);
+console.log(`Modo: ${[...modes].join(', ')} · ${date} ${now.label} (Madrid)`);
 
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 webpush.setVapidDetails(`mailto:${process.env.VAPID_CONTACT}`, process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
@@ -105,7 +116,7 @@ async function send(s, payload, ttl) {
   }
 }
 
-if (mode === 'morning') {
+if (modes.has('morning')) {
   // Las preguntas abren a las 8:00; a las 10:00 solo se avisa a quien aún no ha votado las 3
   if (await claim('morning')) {
     const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await doneByVoter(g)])));
@@ -121,7 +132,7 @@ if (mode === 'morning') {
   } else console.log('El aviso de la mañana ya se envió hoy.');
 }
 
-if (mode === 'reminder') {
+if (modes.has('reminder')) {
   if (await claim('reminder')) {
     const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await doneByVoter(g)])));
     await Promise.all(subs.map(s => {
@@ -135,7 +146,7 @@ if (mode === 'reminder') {
   } else console.log('El recordatorio ya se envió hoy.');
 }
 
-if (mode === 'results') {
+if (modes.has('results')) {
   for (const g of groups) {
     // Activos en los últimos 3 días, agrupados por nombre (varios móviles de la misma persona cuentan como 1)
     const cut = Date.now() - 3 * 864e5, by = {};
@@ -159,7 +170,7 @@ if (mode === 'results') {
   }
 }
 
-if (mode === 'chat') {
+if (modes.has('chat')) {
   const since = Date.now() - 24 * 3600e3;   // solo mensajes de las últimas 24 h
   const clip = (t, n = 80) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
   for (const g of groups) {
@@ -234,9 +245,9 @@ async function maybeIssueCard(g, force) {
   await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
     send(s, { title: '🎲 ¡Carta del destino!', body: `Te ha tocado: ${CARD_TYPES[type]}. Tienes 24 h para usarla.`, url: './' }, 864e2)));
 }
-if (mode === 'results' || mode === 'card') {
+if (modes.has('results') || modes.has('card')) {
   const allGroups = (await db.collection('groups').get()).docs.map(d => d.id);
-  for (const g of allGroups) { try { await maybeIssueCard(g, mode === 'card'); } catch (e) { console.error('carta', g, e.message); } }
+  for (const g of allGroups) { try { await maybeIssueCard(g, modes.has('card')); } catch (e) { console.error('carta', g, e.message); } }
 }
 
 console.log(`Enviadas: ${ok} · Ya habían votado: ${skipped} · Caducadas borradas: ${removed} · Fallos: ${failed}`);
