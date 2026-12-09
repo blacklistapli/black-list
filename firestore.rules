@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signed() { return request.auth != null; }
+    function isOwner(g) {
+      return signed() && get(/databases/$(database)/documents/groups/$(g)).data.owner == request.auth.uid;
+    }
+
+    match /groups/{g} {
+      allow read: if signed();
+      // Crear el grupo te convierte en máster. Ajustes y reinicios (resetMotivosAt / resetPreguntasAt): solo el máster
+      allow create: if signed() && request.resource.data.owner == request.auth.uid;
+      allow update, delete: if isOwner(g);
+
+      // Personas: el máster gestiona; cada uno puede añadirse a sí mismo al unirse
+      match /people/{id} {
+        allow read: if signed();
+        allow create: if isOwner(g) || (signed() && id == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name', 'at', 'uid']));
+        allow update, delete: if isOwner(g);
+      }
+      // Banco de preguntas: solo el máster
+      // Preguntas: el máster añade, aprueba y borra; los demás solo proponen (quedan pendientes)
+      match /questions/{id} {
+        allow read: if signed();
+        allow create: if isOwner(g) || (signed() && request.resource.data.pending == true
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300);
+        allow update, delete: if isOwner(g);
+      }
+
+      // Motivos: todos pueden añadir; editar o borrar, solo el máster
+      match /events/{id} {
+        allow read: if signed();
+        allow create: if signed()
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.delta in [1, -1]
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() <= 1000
+          && request.resource.data.at is number;
+        allow update, delete: if isOwner(g);
+      }
+
+      // Votos: cada uno crea o cambia solo el suyo (el id termina en su uid); borrar, solo el máster
+      match /votes/{id} {
+        allow read: if signed();
+        allow create, update: if signed()
+          && request.resource.data.voter == request.auth.uid
+          && request.resource.data.at is number
+          && id.matches('.*_' + request.auth.uid);
+        allow delete: if isOwner(g);
+      }
+
+      // Chat: todos leen y escriben sus propios mensajes; borrar, solo el máster
+      match /messages/{id} {
+        allow read: if signed();
+        allow create: if signed()
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.at is number
+          && ((request.resource.data.text is string
+               && request.resource.data.text.size() > 0
+               && request.resource.data.text.size() <= 1000)
+              || (request.resource.data.sticker is string
+               && request.resource.data.sticker.size() <= 100));
+        allow update, delete: if isOwner(g);
+      }
+
+      // Stickers: todos pueden añadir; borrar, solo el máster
+      match /stickers/{id} {
+        allow read: if signed();
+        allow create: if signed()
+          && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000;
+        allow update, delete: if isOwner(g);
+      }
+
+      // Reacciones a motivos: una por persona y motivo (el id termina en su uid)
+      match /reactions/{id} {
+        allow read: if signed();
+        allow create, update: if signed()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.r in ['risa', 'meh', 'enfado']
+          && id.matches('.*_' + request.auth.uid);
+        allow delete: if (signed() && resource.data.uid == request.auth.uid) || isOwner(g);
+      }
+
+      // Mazo de juez: uno por persona y motivo, no se puede quitar; cada 3 que recibe alguien = +1 punto
+      match /gavels/{id} {
+        allow read: if signed();
+        allow create: if signed()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.at is number
+          && id.matches('.*_' + request.auth.uid);
+        allow delete: if isOwner(g);
+      }
+
+      // Redención: aprobaciones de bajadas (una por persona y bajada, no se pueden quitar)
+      match /approvals/{id} {
+        allow read: if signed();
+        allow create: if signed()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.at is number
+          && id.matches('.*_' + request.auth.uid);
+        allow delete: if isOwner(g);
+      }
+
+      // Cartas del destino: las reparte el servidor; solo quien la recibe puede usarla, una vez y antes de que caduque
+      match /cards/{id} {
+        allow read: if signed();
+        allow update: if isOwner(g) || (signed()
+          && request.auth.uid in resource.data.toUids
+          && resource.data.used == false
+          && request.time.toMillis() < resource.data.expiresAt
+          && request.resource.data.used == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt', 'usedBy', 'usedDate', 'targetPersonId']));
+        allow create, delete: if isOwner(g);
+      }
+
+      // Minijuegos: 1 intento. Se crea al empezar (score null) y solo se puede poner la puntuación una vez
+      match /scores/{id} {
+        allow read: if signed();
+        allow create: if signed()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.score == null
+          && request.resource.data.at is number
+          && id.matches('.*_' + request.auth.uid);
+        allow update: if signed()
+          && resource.data.uid == request.auth.uid
+          && resource.data.score == null
+          && request.resource.data.score is number
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score', 'raw', 'at']);
+        allow delete: if isOwner(g);
+      }
+
+      // 🃏 Joker: lo elige el servidor; nadie lo puede tocar salvo el máster
+      match /jokers/{jid} {
+        allow read: if signed();
+        allow write: if isOwner(g);
+      }
+      // Lo que hace el Joker: 1 al día, solo quien es Joker
+      match /jokerActs/{aid} {
+        allow read: if signed();
+        allow create: if signed() && request.resource.data.uid == request.auth.uid
+          && aid == request.resource.data.date + '_' + request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/groups/$(g)/jokers/$(request.resource.data.jokerId)).data.uids;
+        allow delete: if isOwner(g);
+      }
+      // Acusaciones: 1 por persona y Joker
+      match /accusations/{cid} {
+        allow read: if signed();
+        allow create: if signed() && request.resource.data.uid == request.auth.uid
+          && cid == request.resource.data.jokerId + '_' + request.auth.uid;
+        allow delete: if isOwner(g);
+      }
+
+      // 🐺 Lobo y pueblo: el máster crea la partida; cualquiera puede marcarla como terminada al calcularse el final
+      match /lobo/{lid} {
+        allow read: if signed();
+        allow create, delete: if isOwner(g);
+        allow update: if isOwner(g) || (signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endedAt', 'winner']));
+      }
+      match /loboActs/{aid} {
+        allow read: if signed();
+        allow create, update: if signed() && request.resource.data.uid == request.auth.uid
+          && request.resource.data.at is number && aid.matches('.*_' + request.auth.uid);
+        allow delete: if isOwner(g);
+      }
+      match /loboChat/{mid} {
+        allow read: if signed();
+        allow create: if signed() && request.resource.data.byUid == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+        allow delete: if isOwner(g);
+      }
+
+      // Ausentes del día (+3): los congela el servidor al cerrar el día; solo el máster puede tocarlos
+      match /absent/{date} {
+        allow read: if signed();
+        allow write: if isOwner(g);
+      }
+
+      // Usuarios que votan: cada uno se registra a sí mismo; solo el máster puede quitar dispositivos
+      match /members/{uid} {
+        allow read: if signed();
+        allow create, update: if signed() && request.auth.uid == uid;
+        allow delete: if isOwner(g);
+      }
+
+      // Preguntas del día: la primera persona que abre la app ese día las fija
+      match /days/{date} {
+        allow read: if signed();
+        allow create: if signed();
+        allow update, delete: if isOwner(g);
+      }
+    }
+
+    // Suscripciones push: cada dispositivo solo escribe la suya; las lee el script del servidor
+    match /pushSubs/{uid} {
+      allow create, update, delete: if signed() && request.auth.uid == uid;
+      allow read: if false;
+    }
+  }
+}
