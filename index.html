@@ -329,6 +329,7 @@ details.sec>div{padding:0 0 14px}
         <button class="btn up" id="btnResetMot">Reiniciar Motivos</button>
         <button class="btn up" id="btnResetPreg">Reiniciar Preguntas</button>
       </div>
+      <button class="btn up" id="btnResetStats" style="width:100%;margin-top:10px">Poner estadísticas a 0</button>
     </div></details>
   </div>
   <div id="demoRoleBox">
@@ -431,6 +432,17 @@ function madridNow() {
   return { date: `${g('year')}-${g('month')}-${g('day')}`, h: +g('hour') };
 }
 const today = () => madridNow().date;
+// Fecha y hora de Madrid de un instante, y el instante de una fecha+hora de Madrid
+function madridOf(ms) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const g = t => +p.find(x => x.type === t).value;
+  return { date: `${g('year')}-${String(g('month')).padStart(2, '0')}-${String(g('day')).padStart(2, '0')}`, h: g('hour'), y: g('year'), mo: g('month'), d: g('day'), mi: g('minute') };
+}
+function madridMs(ds, h) {
+  const [y, mo, d] = ds.split('-').map(Number); const want = Date.UTC(y, mo - 1, d, h, 0); let guess = want;
+  for (let i = 0; i < 2; i++) { const m = madridOf(guess); guess -= Date.UTC(m.y, m.mo - 1, m.d, m.h, m.mi) - want; }
+  return guess;
+}
 const prevDay = d => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); };
 // 'antes' (<8:00), 'abierta' (8:00-19:59), 'cerrada' (>=20:00, resultados publicados)
 const hourPhase = () => { const h = madridNow().h; return h < OPEN_H ? 'antes' : h < CLOSE_H ? 'abierta' : 'cerrada'; };
@@ -458,7 +470,7 @@ function baseGame(date) {
   return (_gameCache[key] = res);
 }
 // El máster puede apagar el «al azar» de cada evento (evLog: [[desde, on]]) o forzar un día concreto (evDay[fecha] = 'normal' | 'inv' | 'game:<id>')
-const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true };
+const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true, lobo: false };
 function autoOn(k, date) { let on = EV_DEF[k]; for (const [d, v] of ((state.settings.evLog || {})[k] || [])) if (d <= date) on = v; return on; }
 const dayOverride = date => (state.settings.evDay || {})[date];
 function gameOf(date) {
@@ -517,7 +529,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -599,7 +611,7 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
-    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations']) {
+    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'lobo', 'loboActs', 'loboChat']) {
       fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
         const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
       }, err => console.error(coll, err));
@@ -738,6 +750,13 @@ function calcMotivos() {
   }
   evs.push(...fx.ops);
   // Acusaciones al Joker: si aciertas, +2 al Joker desenmascarado; si fallas, +1 para ti
+  // Lobo y pueblo: el bando perdedor sube +1
+  for (const [gid, G] of Object.entries(state.lobo)) {
+    if ((G.from || 0) < r0) continue;
+    const st = loboState(gid); if (!st.winner) continue;
+    st.players.forEach((p, i) => { if ((p.role === 'lobo') === (st.winner === 'lobos')) return;
+      const pid = personOfName(p.name); if (pid) evs.push({ id: `lobo-${gid}-${i}`, personId: pid, delta: 1, reason: `🐺 Perdió en Lobo y pueblo (${p.role === 'lobo' ? 'era lobo' : 'bando del pueblo'})`, at: st.endAt, virtual: true }); });
+  }
   for (const [id, a] of Object.entries(state.accusations)) {
     if ((a.at || 0) < r0) continue;
     const j = state.jokers[a.jokerId]; if (!j) continue;
@@ -789,7 +808,7 @@ function jokerCaught(j) {
   const hit = Object.values(state.accusations).filter(a => a.jokerId === j.id && a.accusedPid === pid).sort((a, b) => a.at - b.at)[0];
   return hit || null;
 }
-const amJoker = () => { const j = currentJoker(); return j && (j.uids || []).includes(store.voter) && !jokerCaught(j) ? j : null; };
+const amJoker = () => { const j = currentJoker(); return j && !loboActive() && (j.uids || []).includes(store.voter) && !jokerCaught(j) ? j : null; };
 const jokerActsOn = date => Object.values(state.jokerActs).filter(a => a.date === date && (a.at || 0) >= resetAt('resetPreguntasAt'));
 function jokerVoteAdjust(date) {
   const adj = {};
@@ -1000,7 +1019,7 @@ function resultsCard(title, date) {
 function pastDays() {
   const t = today(), cm = canonMap();
   const dates = [...new Set([...Object.keys(state.days), ...Object.values(state.scores).map(x => x.date)])]
-    .filter(d => d && d < t && dayTally(d).length).sort().reverse().slice(0, 14);
+    .filter(d => d && d < t && (!S0() || d >= madridOf(S0()).date) && dayTally(d).length).sort().reverse().slice(0, 14);
   if (!dates.length) return '';
   return `<div class="card"><h3>Días anteriores</h3>` + dates.map(d => {
     const g = gameOf(d), inv = isInverted(d);
@@ -1017,7 +1036,10 @@ function pastDays() {
   }).join('') + `</div>`;
 }
 function hoyStrip() {
-  const j = currentJoker(); if (!j || jokerCaught(j)) return '';
+  const lg = currentLobo();
+  if (lg) { const st = loboState(lg), ph = st.cur, P = st.players[st.idxOf(store.voter)];
+    return `<button class="evstrip" data-goview="eventos" style="border-color:#c2410c"><span style="font-size:22px">🐺</span><span style="flex:1;min-width:0"><b>Lobo y pueblo · ${phaseName(ph)}</b><br><span class="muted" style="font-size:12px">${!P ? 'Puedes mirar la partida' : !P.alive ? 'Has caído · puedes mirar' : ph && ph.kind === 'd' ? 'Vota a quién echar del pueblo' : 'Es de noche… toca para ver tu rol'}</span></span><span class="muted">›</span></button>`; }
+  const j = currentJoker(); if (!j || jokerCaught(j) || loboActive()) return '';
   const mine = amJoker(), acted = mine && state.jokerActs[`${today()}_${store.voter}`];
   return `<button class="evstrip" data-goview="eventos" style="border-color:#8b5cf6"><span style="font-size:22px">🃏</span><span style="flex:1;min-width:0"><b>${mine ? 'Eres el Joker (secreto)' : 'Hay un Joker suelto'}</b><br><span class="muted" style="font-size:12px">${mine ? (acted ? 'Hoy ya has actuado' : 'Aún puedes actuar hoy · toca aquí') : 'Manipula votos y juegos · toca para acusar'}</span></span><span class="muted">›</span></button>`;
 }
@@ -1084,6 +1106,7 @@ function renderListas() {
 function renderEventos() {
   const t = today(); let act = '';
   const mineCards = myCards();
+  act += loboPanel();
   if (mineCards.length) act += cardBanner(true);
   act += jokerPanel();
   if (gameOf(t) && phase() !== 'cerrada') { const G = GAMES[gameOf(t)];
@@ -1097,7 +1120,7 @@ function renderEventos() {
     ? `<div class="card" style="padding:0 14px">${items.map((x, k) => `<div style="padding:10px 0;${k ? 'border-top:1px solid var(--line)' : ''}"><div style="font-size:14px;font-weight:700">${x.t}</div><div class="muted" style="font-size:12px">${esc(fmtWhen(x.at))}</div></div>`).join('')}</div>`
     : `<p class="muted">Todavía no ha pasado nada.</p>`);
   html += `<div class="sechead" style="margin-top:14px"><h3>Qué puede salir</h3></div><div class="card" style="padding:4px 14px">` +
-    [['joker', '🃏 Joker secreto'], ['cartas', '🎲 Cartas del destino'], ['minijuego', '🎮 Días de minijuego'], ['invertido', '🔄 Día invertido']]
+    [['lobo', '🐺 Lobo y pueblo'], ['joker', '🃏 Joker secreto'], ['cartas', '🎲 Cartas del destino'], ['minijuego', '🎮 Días de minijuego'], ['invertido', '🔄 Día invertido']]
       .map(([k, n], i) => `<button class="evrow" data-help="${k}" style="width:100%;background:none;border:0;${i ? '' : 'border-top:0;'}color:var(--txt);font:inherit;text-align:left;cursor:pointer"><span style="flex:1;font-weight:700">${n}</span><span class="muted">›</span></button>`).join('') + `</div>`;
   return html;
 }
@@ -1105,7 +1128,7 @@ const fmtWhen = ms => { const d = new Date(ms), n = new Date(); const y = new Da
   const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   return dkey(d) === dkey(n) ? 'hoy ' + hm : dkey(d) === dkey(y) ? 'ayer ' + hm : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }); };
 function eventHistory() {
-  const now = Date.now(), t = today(), out = [], since = now - 14 * DAY;
+  const now = Date.now(), t = today(), out = [], since = Math.max(now - 14 * DAY, S0());
   for (const c of Object.values(state.cards)) {
     const C = CARDS[c.type] || { e: '🎲', n: c.type };
     if (c.used && !SECRET_CARDS.includes(c.type) && (c.usedAt || 0) > since) out.push({ at: c.usedAt, t: `🎲 ${esc(c.toName)} usó ${C.e} ${esc(C.n)}${c.targetPersonId ? ' con ' + esc(pname(c.targetPersonId)) : ''}` });
@@ -1117,12 +1140,217 @@ function eventHistory() {
     else if (!caught && (j.endedAt || (j.until && j.until < now)) && (j.endedAt || j.until) > since) out.push({ at: j.endedAt || j.until, t: '🃏 Un Joker se retiró sin que nadie lo descubriera' });
   }
   for (let k = 1; k <= 14; k++) {
-    const d = addDays(t, -k); if (d < EPOCH) break;
+    const d = addDays(t, -k); if (d < EPOCH || (S0() && d < madridOf(S0()).date)) break;
     const at = new Date(d + 'T20:00:00').getTime();
     if (gameOf(d)) { const G = GAMES[gameOf(d)], w = dayTally(d)[0]; out.push({ at, t: `🎮 ${G.e} ${esc(G.n)}${w ? ': ganó ' + esc(pname(w.id)) + ' (' + esc(w.label) + ')' : ''}` }); }
     else if (isInverted(d)) out.push({ at, t: '🔄 Día invertido: puntos para los menos votados' });
   }
   return out.sort((a, b) => b.at - a.at).slice(0, 10);
+}
+
+
+/* ======================= 🐺 Lobo y pueblo ======================= */
+// Noche: de 20:00 a 8:00 (la primera empieza al lanzarlo). Día: de 8:00 a 20:00.
+// El estado se calcula en cada móvil a partir de las acciones (loboActs), igual que los resultados.
+const ROLES = { lobo: ['🐺', 'Lobo'], vidente: ['🔮', 'Vidente'], bruja: ['🧪', 'Bruja'], cazador: ['🏹', 'Cazador'], aldeano: ['🧑‍🌾', 'Aldeano'] };
+function loboRoles(n) {
+  const wolves = n >= 12 ? 3 : n >= 8 ? 2 : 1;
+  const r = Array(wolves).fill('lobo');
+  if (n >= 5) r.push('vidente'); if (n >= 7) r.push('bruja'); if (n >= 8) r.push('cazador');
+  while (r.length < n) r.push('aldeano');
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+function loboPhases(G, until) {
+  const out = []; const m = madridOf(G.from);
+  let start = G.from, endDate = m.h < OPEN_H ? m.date : addDays(m.date, 1), k = 1;
+  for (let guard = 0; guard < 60; guard++) {
+    const nEnd = madridMs(endDate, OPEN_H); out.push({ kind: 'n', k, start, end: nEnd });
+    if (nEnd > until) break;
+    const dEnd = madridMs(endDate, CLOSE_H); out.push({ kind: 'd', k, start: nEnd, end: dEnd });
+    if (dEnd > until) break;
+    start = dEnd; endDate = addDays(endDate, 1); k++;
+  }
+  return out;
+}
+const loboActive = () => Object.entries(state.lobo).some(([id, G]) => !G.endedAt && !loboState(id).winner);
+const currentLobo = () => { const e = Object.entries(state.lobo).filter(([id, G]) => !G.endedAt).sort((a, b) => b[1].from - a[1].from)[0];
+  return e && !loboState(e[0]).winner ? e[0] : null; };
+const lastLobo = () => (Object.entries(state.lobo).sort((a, b) => b[1].from - a[1].from)[0] || [])[0];
+const _loboCache = {};
+function loboState(gid) {
+  const G = state.lobo[gid]; if (!G) return null;
+  const now = Date.now(), stop = Math.min(now, G.endedAt || Infinity);
+  const players = (G.players || []).map(p => ({ ...p, alive: true }));
+  const idxOf = u => players.findIndex(p => (p.uids || []).includes(u));
+  const acts = Object.values(state.loboActs).filter(a => a.gameId === gid).sort((a, b) => a.at - b.at);
+  // última acción de cada jugador por clave
+  const latest = (kind, round, filter) => { const by = {};
+    for (const a of acts) { if (a.kind !== kind || (round != null && a.round !== round) || a.at > stop) continue; const i = idxOf(a.uid); if (i < 0 || (filter && !filter(i))) continue; by[i] = a; }
+    return by; };
+  const tally = votes => { const n = {}, first = {}; for (const a of Object.values(votes)) { const t = a.target; if (!players[t] || !players[t].alive) continue; n[t] = (n[t] || 0) + 1; first[t] = Math.min(first[t] ?? Infinity, a.at); }
+    const max = Math.max(0, ...Object.values(n)); const top = Object.keys(n).filter(t => n[t] === max).map(Number);
+    return { n, max, top, first }; };
+  const log = []; let healUsed = null, poisonUsed = null, winner = null, endAt = null, cur = null, shotUsed = false;
+  const win = () => { const al = players.filter(p => p.alive), w = al.filter(p => p.role === 'lobo').length;
+    return w === 0 ? 'pueblo' : w >= al.length - w ? 'lobos' : null; };
+  const hunter = (ph, deaths) => {   // el cazador dispara en la fase siguiente a su muerte
+    const c = players.findIndex(p => p.role === 'cazador'); if (c < 0 || players[c].alive || shotUsed) return;
+    const a = acts.find(x => x.kind === 'shot' && players[c].uids.includes(x.uid) && x.at >= ph.start && x.at < ph.end && x.at > (players[c].diedAt || 0));
+    if (a && players[a.target] && players[a.target].alive) { shotUsed = true; players[a.target].alive = false; players[a.target].diedAt = ph.end; deaths.push({ i: a.target, how: 'cazador' }); }
+  };
+  for (const ph of loboPhases(G, stop)) {
+    if (ph.end > stop) { cur = ph; break; }
+    const deaths = [];
+    if (ph.kind === 'n') {
+      const kills = latest('kill', ph.k, i => players[i].alive && players[i].role === 'lobo');
+      const t = tally(kills); const victim = t.top.length ? t.top.sort((a, b) => t.first[a] - t.first[b])[0] : null;
+      const bruja = players.findIndex(p => p.role === 'bruja' && p.alive);
+      let saved = false;
+      if (bruja >= 0) {
+        const h = acts.find(a => a.kind === 'heal' && a.round === ph.k && players[bruja].uids.includes(a.uid) && a.at <= ph.end);
+        if (h && healUsed == null && victim != null) { healUsed = ph.k; saved = true; }
+        const p = acts.find(a => a.kind === 'poison' && a.round === ph.k && players[bruja].uids.includes(a.uid) && a.at <= ph.end);
+        if (p && poisonUsed == null && players[p.target] && players[p.target].alive) { poisonUsed = ph.k; players[p.target].alive = false; players[p.target].diedAt = ph.end; deaths.push({ i: p.target, how: 'veneno' }); }
+      }
+      if (victim != null && !saved && players[victim].alive) { players[victim].alive = false; players[victim].diedAt = ph.end; deaths.push({ i: victim, how: 'lobos' }); }
+      hunter(ph, deaths);
+      log.push({ ph, deaths, saved: saved && victim != null });
+    } else {
+      const votes = latest('vote', ph.k, i => players[i].alive);
+      const t = tally(votes); let out = null;
+      if (t.top.length === 1 && t.max > 0) { out = t.top[0]; players[out].alive = false; players[out].diedAt = ph.end; deaths.push({ i: out, how: 'pueblo' }); }
+      hunter(ph, deaths);
+      log.push({ ph, deaths, tie: t.top.length > 1, votes: t.max });
+    }
+    winner = win(); if (winner) { endAt = ph.end; break; }
+  }
+  if (!winner && G.endedAt) endAt = G.endedAt;
+  return { gid, G, players, log, cur, winner, endAt, healUsed, poisonUsed, shotUsed, acts, idxOf, latest, tally };
+}
+const HOW = { lobos: 'devorado por los lobos', veneno: 'envenenado por la bruja', pueblo: 'expulsado por el pueblo', cazador: 'abatido por el cazador' };
+const phaseName = ph => ph ? `${ph.kind === 'n' ? '🌙 Noche' : '☀️ Día'} ${ph.k}` : '';
+const roleTxt = r => ROLES[r] ? `${ROLES[r][0]} ${ROLES[r][1]}` : r;
+// Anuncia en el chat lo que ha pasado (id fijo: solo se escribe una vez, lo haga quien lo haga)
+function loboAnnounce(st) {
+  for (const L of st.log) {
+    const id = `lobo_${st.gid}_${L.ph.kind}${L.ph.k}`; if (state.messages[id]) continue;
+    const d = L.deaths.map(x => `${st.players[x.i].name} (${roleTxt(st.players[x.i].role)}), ${HOW[x.how]}`).join('; ');
+    const text = L.ph.kind === 'n'
+      ? (d ? `🐺 Amanece. Esta noche ha caído: ${d}.` : `🐺 Amanece y… ¡no ha muerto nadie esta noche!`) + ' Votad hasta las 20:00 a quién echáis del pueblo.'
+      : (d ? `🐺 El pueblo ha decidido: ${d}.` : L.tie ? '🐺 Empate en la votación: hoy no se echa a nadie.' : '🐺 Nadie ha votado: hoy no se echa a nadie.') + ' Cae la noche…';
+    store.put('messages', id, { text: '@todos ' + text, by: 'BLACK LIST', byUid: store.voter, at: L.ph.end }).catch(() => {});
+  }
+  if (st.winner) {
+    const id = `lobo_${st.gid}_fin`;
+    if (!state.messages[id]) {
+      const wolves = st.players.filter(p => p.role === 'lobo').map(p => p.name).join(', ');
+      store.put('messages', id, { text: `@todos 🐺 ¡Fin de Lobo y pueblo! Ganan ${st.winner === 'lobos' ? 'los LOBOS' : 'el PUEBLO'}. Los lobos eran: ${wolves}. El bando perdedor sube +1 en Motivos.`, by: 'BLACK LIST', byUid: store.voter, at: st.endAt }).catch(() => {});
+    }
+    if (!st.G.endedAt) store.patch('lobo', st.gid, { endedAt: st.endAt, winner: st.winner }).catch(() => {});
+  }
+}
+let loboShowRole = false;
+function loboPanel() {
+  const gid = currentLobo() || (() => { const l = lastLobo(); return l && Date.now() - (state.lobo[l].endedAt || loboState(l).endAt || 0) < 2 * DAY ? l : null; })();
+  if (!gid) return '';
+  const st = loboState(gid); loboAnnounce(st);
+  const me1 = st.idxOf(store.voter), P = st.players[me1], ph = st.cur;
+  const alive = st.players.map((p, i) => ({ ...p, i })).filter(p => p.alive);
+  let html = `<div class="evcard" style="border-color:#c2410c"><div class="evt"><span>🐺 Lobo y pueblo${st.winner ? '' : ' · ' + phaseName(ph)}</span><span class="tag" style="color:${st.winner ? 'var(--mut)' : '#fb923c'}">${st.winner ? 'TERMINADO' : 'ACTIVO'}</span></div>`;
+  if (st.winner) {
+    html += `<p style="margin:6px 0 8px">Ganan <b>${st.winner === 'lobos' ? 'los lobos 🐺' : 'el pueblo 🧑‍🌾'}</b>. El bando perdedor ha subido +1 en Motivos.</p>`;
+  } else {
+    const endsAt = ph ? new Date(ph.end).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
+    html += `<p class="muted" style="margin:4px 0 10px">${ph && ph.kind === 'n' ? `Es de noche: los lobos eligen víctima. Amanece a las ${endsAt}.` : `Es de día: debatid en el chat y votad a quién echar. Se cierra a las ${endsAt}.`} Quedan ${alive.length} vivos.</p>`;
+  }
+  if (P) {
+    html += loboShowRole
+      ? `<button class="evstrip" data-lobo="role" style="margin:0 0 10px;background:#2a1a12;border-color:#c2410c"><span style="font-size:26px">${ROLES[P.role][0]}</span><span style="flex:1"><b>Eres ${ROLES[P.role][1]}</b><br><span class="muted" style="font-size:12px">${P.alive ? 'Que no te vean el móvil. Toca para ocultar.' : 'Has caído: ya no votas, pero puedes mirar.'}</span></span></button>`
+      : `<button class="evstrip" data-lobo="role" style="margin:0 0 10px"><span style="font-size:22px">🂠</span><span style="flex:1"><b>Toca para ver tu rol</b><br><span class="muted" style="font-size:12px">${P.alive ? 'Que nadie mire tu pantalla' : 'Has caído'}</span></span></button>`;
+    if (!st.winner && ph && P.alive) html += loboActions(st, me1, ph);
+    if (!st.winner && !P.alive && P.role === 'cazador' && !st.shotUsed) {
+      const myShot = st.acts.find(a => a.kind === 'shot' && P.uids.includes(a.uid));
+      html += myShot ? `<p class="ok">🏹 Has disparado a ${esc(st.players[myShot.target].name)}. Se verá al acabar esta fase.</p>`
+        : `<button class="btn pri" style="width:100%;margin:0 0 10px" data-lobo="shot">🏹 Último disparo: llévate a alguien</button>`;
+    }
+  } else if (!st.winner) html += `<p class="muted">No juegas en esta partida (no estabas activo cuando empezó), pero puedes mirar.</p>`;
+  // vivos / caídos
+  html += `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;font-size:14px">Jugadores (${alive.length} vivos de ${st.players.length})</summary><div style="margin-top:6px">` +
+    st.players.map(p => `<div class="person-row" style="font-size:14px"><span style="${p.alive ? '' : 'text-decoration:line-through;color:var(--mut)'}">${esc(p.name)}</span><span class="muted" style="font-size:12px">${p.alive && !st.winner ? 'vivo' : roleTxt(p.role)}</span></div>`).join('') + `</div></details>`;
+  // crónica
+  if (st.log.length) html += `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;font-size:14px">Qué ha pasado</summary><div style="margin-top:6px">` +
+    [...st.log].reverse().map(L => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:14px"><b>${phaseName(L.ph)}:</b> ${L.deaths.length ? L.deaths.map(x => `${esc(st.players[x.i].name)} (${esc(roleTxt(st.players[x.i].role))}), ${HOW[x.how]}`).join('; ') : L.ph.kind === 'n' ? 'no murió nadie' : L.tie ? 'empate, nadie fuera' : 'nadie fuera'}</div>`).join('') + `</div></details>`;
+  html += `<div class="row" style="margin-top:10px"><button class="btn sm" style="flex:0 0 auto" data-help="lobo">Cómo funciona</button></div></div>`;
+  // chat de lobos
+  if (P && P.role === 'lobo' && !st.winner) {
+    const msgs = Object.values(state.loboChat).filter(m => m.gameId === gid).sort((a, b) => a.at - b.at).slice(-30);
+    const mates = st.players.filter(p => p.role === 'lobo').map(p => p.name + (p.alive ? '' : ' †')).join(', ');
+    html += `<div class="evcard" style="border-color:#7f1d1d;background:#1d1214"><div class="evt"><span>🐺 Guarida (solo lobos)</span></div><p class="muted" style="margin:2px 0 8px;font-size:13px">Lobos: ${esc(mates)}</p>` +
+      (msgs.map(m => `<div style="font-size:14px;margin:0 0 6px"><b>${esc(m.by)}:</b> ${esc(m.text)}</div>`).join('') || '<p class="muted" style="font-size:13px">Poneos de acuerdo aquí.</p>') +
+      `<div class="row" style="margin-top:8px"><input id="loboMsg" maxlength="300" placeholder="Mensaje para la manada"><button class="btn sm pri" data-lobo="chat" style="flex:0 0 auto">Enviar</button></div></div>`;
+  }
+  return html;
+}
+function loboActions(st, me1, ph) {
+  const P = st.players[me1], others = st.players.map((p, i) => ({ ...p, i })).filter(p => p.alive && p.i !== me1);
+  const mine = (kind, round) => st.acts.filter(a => a.kind === kind && (round == null || a.round === round) && P.uids.includes(a.uid)).pop();
+  let h = '';
+  if (ph.kind === 'd') {
+    const v = mine('vote', ph.k); const nv = Object.keys(st.latest('vote', ph.k, i => st.players[i].alive)).length;
+    h += `<p style="margin:0 0 8px">${v ? `Tu voto: <b>${esc(st.players[v.target].name)}</b>` : 'Aún no has votado.'} <span class="muted">(${nv} de ${st.players.filter(p => p.alive).length} han votado)</span></p>
+      <button class="btn ${v ? '' : 'pri'}" style="width:100%;margin:0 0 10px" data-lobo="vote">${v ? 'Cambiar voto' : '🗳️ Votar a quién echar'}</button>`;
+  } else if (P.role === 'lobo') {
+    const kills = st.latest('kill', ph.k, i => st.players[i].alive && st.players[i].role === 'lobo');
+    const v = Object.entries(kills).map(([i, a]) => `${esc(st.players[i].name)} → ${esc(st.players[a.target].name)}`).join(' · ');
+    h += `<p style="margin:0 0 8px;font-size:14px">${v ? 'Votos de la manada: ' + v : 'La manada aún no ha elegido.'}</p>
+      <button class="btn pri" style="width:100%;margin:0 0 10px" data-lobo="kill">🐺 Elegir víctima</button>`;
+  } else if (P.role === 'vidente') {
+    const s = mine('see', ph.k);
+    h += s ? `<p class="ok" style="font-size:15px">🔮 ${esc(st.players[s.target].name)} ${st.players[s.target].role === 'lobo' ? '<b style="color:var(--danger)">ES LOBO</b>' : 'no es lobo'}.</p>`
+      : `<button class="btn pri" style="width:100%;margin:0 0 10px" data-lobo="see">🔮 Mirar a alguien (1 por noche)</button>`;
+    const prev = st.acts.filter(a => a.kind === 'see' && a.round < ph.k && P.uids.includes(a.uid));
+    if (prev.length) h += `<p class="muted" style="font-size:13px">Antes viste: ${prev.map(a => `${esc(st.players[a.target].name)} ${st.players[a.target].role === 'lobo' ? '(lobo)' : '(no lobo)'}`).join(', ')}</p>`;
+  } else if (P.role === 'bruja') {
+    const t = st.tally(st.latest('kill', ph.k, i => st.players[i].alive && st.players[i].role === 'lobo'));
+    const target = t.top.length ? t.top.sort((a, b) => t.first[a] - t.first[b])[0] : null;
+    const heal = mine('heal', ph.k), poison = mine('poison', ph.k);
+    h += `<p style="margin:0 0 8px;font-size:14px">${target != null ? `Esta noche los lobos van a por <b>${esc(st.players[target].name)}</b>.` : 'Los lobos aún no han elegido.'}</p><div class="row" style="margin:0 0 10px">` +
+      (heal ? '<span class="ok">🧪 Poción de vida usada esta noche</span>' : st.healUsed == null && !st.acts.some(a => a.kind === 'heal' && P.uids.includes(a.uid)) ? `<button class="btn down" data-lobo="heal">🧪 Salvar a la víctima</button>` : '') +
+      (poison ? `<span class="ok">☠️ Envenenas a ${esc(st.players[poison.target].name)}</span>` : st.poisonUsed == null && !st.acts.some(a => a.kind === 'poison' && P.uids.includes(a.uid)) ? `<button class="btn up" data-lobo="poison">☠️ Envenenar</button>` : '') + `</div>`;
+  } else h += `<p class="muted" style="margin:0 0 10px">De noche no tienes nada que hacer. Duerme… y mañana vota bien.</p>`;
+  return h;
+}
+async function loboDo(kind) {
+  if (kind === 'role') { loboShowRole = !loboShowRole; render(); return; }
+  const gid = currentLobo(); if (!gid) return;
+  const st = loboState(gid), me1 = st.idxOf(store.voter), P = st.players[me1], ph = st.cur;
+  if (kind === 'chat') { const t = ($('#loboMsg').value || '').trim(); if (!t || !P || P.role !== 'lobo') return;
+    await store.put('loboChat', uid(), { gameId: gid, text: t, by: me.name || P.name, byUid: store.voter, at: Date.now() }).catch(() => toast('No se pudo enviar')); return; }
+  if (!P) return;
+  const alive = st.players.map((p, i) => ({ id: String(i), name: p.name, p })).filter(x => x.p.alive);
+  let target = null, round = ph ? ph.k : 0, idk = `${gid}_${kind}${round}`;
+  if (kind === 'vote') target = await pickPerson('🗳️ ¿A quién echáis del pueblo?', alive.filter(x => +x.id !== me1));
+  else if (kind === 'kill') target = await pickPerson('🐺 ¿A quién devoráis esta noche?', alive.filter(x => x.p.role !== 'lobo'));
+  else if (kind === 'see') target = await pickPerson('🔮 ¿A quién quieres mirar?', alive.filter(x => +x.id !== me1));
+  else if (kind === 'poison') target = await pickPerson('☠️ ¿A quién envenenas? (solo una vez en toda la partida)', alive.filter(x => +x.id !== me1));
+  else if (kind === 'shot') { target = await pickPerson('🏹 ¿A quién te llevas contigo?', alive); idk = `${gid}_shot`; }
+  else if (kind === 'heal') { if (!await askConfirm('🧪 ¿Usar tu poción de vida para salvar a la víctima de esta noche? Solo tienes una.')) return; target = -1; idk = `${gid}_heal`; }
+  if (target === null) return;
+  if (kind === 'poison') { if (!await askConfirm(`☠️ ¿Envenenar a ${st.players[target].name}? Solo una vez en toda la partida.`)) return; idk = `${gid}_poison`; }
+  try { await store.put('loboActs', `${idk}_${store.voter}`, { gameId: gid, kind, round, target: +target, uid: store.voter, at: Date.now() }); toast('Hecho 🤫'); }
+  catch (e) { console.error(e); toast('No se pudo'); }
+}
+async function launchLobo() {
+  const cut = Date.now() - ACTIVE_MS, by = {};
+  for (const [id, m] of Object.entries(state.members)) { if ((m.at || 0) < cut || !m.name) continue; const k = normName(m.name); (by[k] = by[k] || { name: m.name.trim(), uids: [] }).uids.push(id); }
+  const ps = Object.values(by);
+  if (ps.length < 6) { toast(`Hacen falta al menos 6 personas activas (hay ${ps.length})`); return; }
+  const roles = loboRoles(ps.length);
+  if (!await askConfirm(`¿Empezar Lobo y pueblo con ${ps.length} jugadores (${roles.filter(r => r === 'lobo').length} lobos)? La primera noche empieza ya. El Joker se pausa mientras dure.`)) return;
+  await store.put('lobo', uid(), { from: Date.now(), players: ps.map((p, i) => ({ ...p, role: roles[i] })), notify: true });
+  say(`🐺 ¡Empieza Lobo y pueblo! Entre vosotros hay ${roles.filter(r => r === 'lobo').length} lobos. Mirad vuestro rol en Eventos (sin que nadie vea la pantalla). Esta noche, los lobos atacan…`);
+  toast('🐺 Partida lanzada');
 }
 
 /* ---------- 🎯 Francotirador: quien llena la Lista Beltza es «abatido» al abrir la app ---------- */
@@ -1183,6 +1411,12 @@ const HELP = {
     'Algunos días, en vez de preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria o diana.',
     'Solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado.',
     `A las ${CLOSE_H}:00, o cuando hayan jugado todos, los 5 mejores suman 5, 4, 3, 2 y 1 puntos en Preguntas.`]],
+  lobo: ['🐺 Lobo y pueblo', 'Partida de varios días', [
+    'Cada uno recibe un rol secreto: lobo, vidente, bruja, cazador o aldeano. Míralo en Eventos sin que nadie vea tu pantalla.',
+    'De noche (20:00–8:00) los lobos eligen a quién devorar. La vidente descubre si alguien es lobo; la bruja tiene una poción para salvar y otra para envenenar, una vez cada una.',
+    'De día (8:00–20:00) debatís en el chat y votáis a quién echar. El más votado sale y se descubre su rol. Si hay empate, no sale nadie.',
+    'Si cae el cazador, se lleva a alguien con él. Gana el pueblo si caen todos los lobos; ganan los lobos si llegan a ser tantos como el resto.',
+    'Al acabar, todos los del bando perdedor suben +1 en Motivos. Los muertos ya no votan, pero pueden mirar.']],
   invertido: ['🔄 Día invertido', 'Sorpresa total', [
     'Algunos días de preguntas, sin avisar, el reparto se da la vuelta.',
     'Los puntos se los llevan los MENOS votados, no los más votados.',
@@ -1199,7 +1433,7 @@ function openHelp(k) {
 function autoHelp() {
   if (!store || sniping || document.querySelector('dialog[open]') || !ls.get('lb_tour')) return;
   const t = today(), j = currentJoker();
-  const need = (j && !jokerCaught(j) && 'joker') || (myCards().length && 'cartas') || (gameOf(t) && phase() === 'abierta' && 'minijuego')
+  const need = (currentLobo() && 'lobo') || (j && !jokerCaught(j) && 'joker') || (myCards().length && 'cartas') || (gameOf(t) && phase() === 'abierta' && 'minijuego')
     || (isInverted(t) && phase() === 'cerrada' && 'invertido');
   if (need && !ls.get('lb_help_' + need)) openHelp(need);
 }
@@ -1260,7 +1494,11 @@ function updateBadge() {
 
 function updateEvBadge() {
   const b = $('#eBadge'); if (!store) { b.hidden = true; return; }
-  const n = myCards().length + (amJoker() && phase() === 'abierta' && !state.jokerActs[`${today()}_${store.voter}`] ? 1 : 0);
+  let n = myCards().length + (amJoker() && phase() === 'abierta' && !state.jokerActs[`${today()}_${store.voter}`] ? 1 : 0);
+  const lg = currentLobo();
+  if (lg) { const st = loboState(lg), i = st.idxOf(store.voter), P = st.players[i], ph = st.cur;
+    if (P && P.alive && ph) { const has = k => st.acts.some(a => a.kind === k && a.round === ph.k && P.uids.includes(a.uid));
+      if (ph.kind === 'd' ? !has('vote') : (P.role === 'lobo' && !has('kill')) || (P.role === 'vidente' && !has('see'))) n++; } }
   b.hidden = !n; b.textContent = n;
 }
 function render() {
@@ -1269,6 +1507,7 @@ function render() {
   else if (view === 'listas') $('#view-listas').innerHTML = renderListas();
   else if (view === 'eventos') $('#view-eventos').innerHTML = renderEventos();
   else renderChat();
+  { const lg = currentLobo() || lastLobo(); if (lg && !state.lobo[lg].endedAt) loboAnnounce(loboState(lg)); }
   updateBadge(); updateChatBadge(); updateEvBadge();
   if ($('#dlgHist').open && openHist) showHist(openHist);
   if ($('#dlgSettings').open) { renderPeopleList(); renderMemberList(); renderEvPanel(); renderQBank(); }
@@ -1709,26 +1948,27 @@ function podium(title, rows, fmt) {
   const top = rows.filter(r => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 3);
   return `<div class="card"><h3>${title}</h3>` + (top.length ? top.map((r, i) => `<div class="rank"><span>${MEDALS[i]} ${esc(r.name)}</span><span class="muted">${fmt(r)}</span></div>`).join('') : '<p class="muted">Nada todavía.</p>') + `</div>`;
 }
+const S0 = () => +(state.settings.statsFrom || 0);   // el máster puede poner las estadísticas a 0
 function renderStats() {
-  const now = Date.now(), wk = now - 7 * DAY, cm = canonMap();
+  const now = Date.now(), s0 = S0(), wk = Math.max(now - 7 * DAY, s0), cm = canonMap(), d0 = s0 ? madridOf(s0).date : '';
   const calc = calcMotivos(); const people = activePeople();
   // semana
   const pts = people.map(p => ({ name: p.name, v: (calc[p.id] || { hist: [] }).hist.filter(h => h.at >= wk && h.after > h.before).reduce((s, h) => s + (h.after - h.before), 0) }));
   const owner = {}; for (const [id, e] of Object.entries(state.events)) owner[id] = cm[e.personId] || e.personId;
   const gvW = {}; for (const g of Object.values(state.gavels)) if (g.at >= wk && owner[g.eventId]) gvW[owner[g.eventId]] = (gvW[owner[g.eventId]] || 0) + 1;
-  const tops = {}; for (let k = 0; k < 7; k++) { const d = new Date(now - k * DAY); const ds = dkey(d); if (ds === today() && phase() !== 'cerrada') continue; for (const x of dayTally(ds)) if (x.rank === 0) tops[x.id] = (tops[x.id] || 0) + 1; }
+  const tops = {}; for (let k = 0; k < 7; k++) { const d = new Date(now - k * DAY); const ds = dkey(d); if ((ds === today() && phase() !== 'cerrada') || ds < d0) continue; for (const x of dayTally(ds)) if (x.rank === 0) tops[x.id] = (tops[x.id] || 0) + 1; }
   const authors = {}; for (const e of Object.values(state.events)) if (e.at >= wk && e.by) authors[e.by] = (authors[e.by] || 0) + 1;
   // récords
   const beltza = people.map(p => { let best = 0, start = null;
-    for (const h of (calc[p.id] || { hist: [] }).hist) { const inB = listPos(h.after, PER1).i === 2, wasB = listPos(h.before, PER1).i === 2;
+    for (const h of (calc[p.id] || { hist: [] }).hist) { if (h.at < s0) continue; const inB = listPos(h.after, PER1).i === 2, wasB = listPos(h.before, PER1).i === 2;
       if (inB && !wasB) start = h.at; if (!inB && wasB && start) { best = Math.max(best, h.at - start); start = null; } }
     if (start) best = Math.max(best, now - start); return { name: p.name, v: best }; });
-  const risas = {}; for (const r of Object.values(state.reactions)) if (r.r === 'risa') risas[r.eventId] = (risas[r.eventId] || 0) + 1;
-  const topRisa = Object.entries(risas).filter(([id]) => state.events[id]).sort((a, b) => b[1] - a[1]).slice(0, 3)
+  const risas = {}; for (const r of Object.values(state.reactions)) if (r.r === 'risa' && (r.at || 0) >= s0) risas[r.eventId] = (risas[r.eventId] || 0) + 1;
+  const topRisa = Object.entries(risas).filter(([id]) => state.events[id] && state.events[id].at >= s0).sort((a, b) => b[1] - a[1]).slice(0, 3)
     .map(([id, n]) => ({ name: `${pname(cm[state.events[id].personId] || state.events[id].personId)}: «${(state.events[id].reason || '').slice(0, 40)}»`, v: n }));
-  const given = {}; for (const g of Object.values(state.gavels)) { const n = (state.members[g.uid] || {}).name || '¿?'; given[n] = (given[n] || 0) + 1; }
+  const given = {}; for (const g of Object.values(state.gavels)) { if ((g.at || 0) < s0) continue; const n = (state.members[g.uid] || {}).name || '¿?'; given[n] = (given[n] || 0) + 1; }
   const fxR = activeEffects(calc), fxAll = cardEffects();
-  const cards = Object.values(state.cards).sort((a, b) => b.at - a.at).slice(0, 6).map(c => { const C = CARDS[c.type] || { e: '🎲', n: c.type };
+  const cards = Object.values(state.cards).filter(c => (c.at || 0) >= s0).sort((a, b) => b.at - a.at).slice(0, 6).map(c => { const C = CARDS[c.type] || { e: '🎲', n: c.type };
     const mineC = (c.toUids || []).includes(store.voter);
     if (!c.used && !mineC) return `<div class="rank"><span>🎲 Carta ${Date.now() < c.expiresAt ? 'sin usar · ¿de quién será?' : 'caducada sin usar'}</span></div>`;
     if (c.used && SECRET_CARDS.includes(c.type) && !mineC) {
@@ -1740,7 +1980,7 @@ function renderStats() {
     const st = c.used ? (c.targetPersonId ? `usada → ${esc(pname(c.targetPersonId))}` : 'usada') : (Date.now() < c.expiresAt ? 'sin usar' : 'caducada');
     return `<div class="rank"><span>${C.e} ${esc(C.n)} · ${esc(c.toName)}</span><span class="muted">${st}</span></div>`; }).join('');
   const days = ms => { const d = ms / DAY; return d >= 1 ? `${d.toFixed(1)} días` : `${Math.round(ms / 36e5)} h`; };
-  return `<p class="muted" style="margin:0 0 10px">Últimos 7 días</p>` +
+  return `<p class="muted" style="margin:0 0 10px">Últimos 7 días${s0 && now - s0 < 7 * DAY ? ` (desde el ${esc(new Date(s0).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }))})` : ''}</p>` +
     podium('Más puntos sumados', pts, r => `+${r.v}`) +
     podium('Más mazazos recibidos', Object.entries(gvW).map(([id, v]) => ({ name: pname(id), v })), r => `${r.v} 🔨`) +
     podium('Más veces nº 1 del día', Object.entries(tops).map(([id, v]) => ({ name: pname(id), v })), r => `${r.v} día${r.v === 1 ? '' : 's'}`) +
@@ -1864,8 +2104,9 @@ document.querySelectorAll('#nav [data-view]').forEach(b => b.addEventListener('c
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome' && d.id !== 'dlgGame') d.close(); }));
 document.querySelector('main').addEventListener('click', async e => {
-  const t = e.target.closest('[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
+  const t = e.target.closest('[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
   if (!t) return; const d = t.dataset;
+  if (d.lobo) { loboDo(d.lobo); return; }
   if (d.help) { openHelp(d.help); return; }
   if (d.joker) { jokerAct(d.joker); return; }
   if (d.accuse) { accuse(d.accuse); return; }
@@ -1913,7 +2154,7 @@ function renderEvPanel() {
     row('cartas', EVK[1][1], EVK[1][2], cardsOpen ? `${cardsOpen} sin usar` : '', b('cartas', 'Lanzar', 'go')) +
     row('juegos', EVK[2][1], EVK[2][2], gameOf(t) ? 'Hoy: ' + GAMES[gameOf(t)].n : '', gameOf(t) ? b('juegos', 'Quitar hoy', 'end', closed) : b('juegos', 'Lanzar hoy', 'go', closed)) +
     row('invertido', EVK[3][1], EVK[3][2], isInverted(t) ? 'Hoy es invertido' : '', isInverted(t) ? b('invertido', 'Quitar hoy', 'end', closed) : b('invertido', 'Hoy', 'go', closed || !!gameOf(t))) +
-    row('', '🐺 Lobo y pueblo', 'Próximamente', '', '') +
+    row('lobo', '🐺 Lobo y pueblo', 'Cada 2–3 semanas · mín. 6 activos', currentLobo() ? 'En marcha · ' + phaseName(loboState(currentLobo()).cur) : '', currentLobo() ? b('lobo', 'Terminar', 'end') : b('lobo', 'Lanzar', 'go')) +
     `<p class="muted" style="font-size:12px;margin:8px 0 0">Los cambios de «Al azar» en minijuegos y día invertido cuentan desde mañana, para no cambiar el día de hoy.</p>`;
 }
 function randomVoterGroup(excludeName) {
@@ -1925,6 +2166,7 @@ function randomVoterGroup(excludeName) {
 }
 async function evGo(k) {
   const t = today(), now = Date.now();
+  if (k === 'lobo') { await launchLobo(); renderEvPanel(); render(); return; }
   if (k === 'joker') {
     if (!await askConfirm('¿Lanzar un Joker ahora? Se elige a alguien al azar entre los activos y nadie sabrá quién es (tú tampoco).')) return;
     const prev = currentJoker(); const who = randomVoterGroup(prev && prev.name);
@@ -1959,6 +2201,9 @@ async function evGo(k) {
 }
 async function evEnd(k) {
   const t = today();
+  if (k === 'lobo') { const gid = currentLobo(); if (!gid) return;
+    if (!await askConfirm('¿Terminar la partida de Lobo y pueblo ahora? Nadie gana ni pierde puntos.')) return;
+    await store.patch('lobo', gid, { endedAt: Date.now(), winner: 'nadie' }); say('🐺 La partida de Lobo y pueblo se ha cancelado.'); renderEvPanel(); render(); return; }
   if (k === 'joker') {
     const j = currentJoker(); if (!j) return;
     if (!await askConfirm('¿Terminar el Joker actual? Nadie sabrá quién era.')) return;
@@ -2084,6 +2329,10 @@ async function doReset(key, label) {
 }
 $('#btnResetMot').addEventListener('click', () => doReset('resetMotivosAt', 'Motivos'));
 $('#btnResetPreg').addEventListener('click', () => doReset('resetPreguntasAt', 'Preguntas'));
+$('#btnResetStats').addEventListener('click', async () => {
+  if (!isMaster() || !await askConfirm('¿Poner a 0 las estadísticas (🏆), los días anteriores y el historial de eventos? Las listas no cambian.')) return;
+  await store.setSettings({ statsFrom: Date.now() }); $('#dlgSettings').close(); render(); toast('Estadísticas a 0');
+});
 
 /* ======================= notificaciones ======================= */
 function setupNotifUI() {

@@ -90,7 +90,7 @@ function baseGame(g, day) {
 }
 // Ajustes del máster (igual que en la app): evLog[k] = [[desde, on]] e evDay[fecha] = 'normal' | 'inv' | 'game:<id>'
 const GS = {};   // ajustes de cada grupo (se cargan abajo)
-const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true };
+const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true, lobo: false };
 function autoOn(S, k, d) { let on = EV_DEF[k]; for (const [f, v] of ((S || {}).evLog || {})[k] || []) if (f <= d) on = v; return on; }
 function gameOf(g, day) {
   const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o.startsWith('game:') ? o.slice(5) : null;
@@ -263,6 +263,7 @@ async function maybeRotateJoker(g, force) {
   if (!force) {
     if (now.secs < H(10) || now.secs >= H(20)) return;
     if (!autoOn(gd, 'joker', date)) return;
+    if ((await loboOpen(g)).length) return;   // el Joker descansa mientras hay partida de lobo
     if (!gd.nextJokerAt || gd.nextJokerAt < nowMs - 2 * 864e5) { await gref.set({ nextJokerAt: nowMs + rnd(5) * 3600e3 }, { merge: true }); return; }
     if (nowMs < gd.nextJokerAt) return;
   }
@@ -287,14 +288,51 @@ async function maybeRotateJoker(g, force) {
   await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
     send(s, { title: '🃏 ¡Eres el nuevo Joker!', body: 'Nadie lo sabe. Una vez al día puedes manipular votos o minijuegos. Que no te pillen…', url: './' }, 864e2)));
 }
+// ---------- 🐺 Lobo y pueblo ----------
+const loboOpen = async g => (await db.collection(`groups/${g}/lobo`).get()).docs.filter(d => !d.data().endedAt);
+function loboRoles(n) {
+  const r = Array(n >= 12 ? 3 : n >= 8 ? 2 : 1).fill('lobo');
+  if (n >= 5) r.push('vidente'); if (n >= 7) r.push('bruja'); if (n >= 8) r.push('cazador');
+  while (r.length < n) r.push('aldeano');
+  for (let i = r.length - 1; i > 0; i--) { const j = rnd(i + 1); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+async function lobo(g) {
+  const open = await loboOpen(g);
+  // avisos de cambio de fase: al amanecer (8:00) y al anochecer (20:00)
+  for (const d of open) {
+    const v = d.data(), uids = (v.players || []).flatMap(p => p.uids || []);
+    const mins = Math.floor(now.secs / 60);
+    let msg = null;
+    if (mins >= 8 * 60 && mins < 8 * 60 + 30 && Date.now() - v.from > 3600e3) msg = ['lobo_dia', '🐺 Amanece en el pueblo', 'Mira quién ha caído esta noche y vota a quién echar antes de las 20:00.'];
+    if (mins >= 20 * 60 && mins < 20 * 60 + 40) msg = ['lobo_noche', '🐺 Cae la noche', 'Los lobos salen de caza… Si tienes un papel nocturno, entra en Eventos.'];
+    if (msg && await claim(`${msg[0]}_${g}`)) await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title: msg[1], body: msg[2], url: './#eventos' }, 4 * 3600)));
+  }
+  // al azar (si el máster lo ha activado): una partida cada 2-3 semanas, entre las 12 y las 19
+  const gref = db.doc(`groups/${g}`), gd = (await gref.get()).data() || {};
+  if (open.length || !autoOn(gd, 'lobo', date) || now.secs < H(12) || now.secs >= H(19)) return;
+  const nowMs = Date.now();
+  if (!gd.nextLoboAt || gd.nextLoboAt < nowMs - 30 * 864e5) { await gref.set({ nextLoboAt: nowMs + (1 + rnd(3)) * 864e5 }, { merge: true }); return; }
+  if (nowMs < gd.nextLoboAt) return;
+  const cut = nowMs - 3 * 864e5, by = {};
+  (await db.collection(`groups/${g}/members`).get()).docs.forEach(d => { const m = d.data(); if ((m.at || 0) < cut || !m.name) return;
+    const k = m.name.trim().toLowerCase(); (by[k] = by[k] || { name: m.name.trim(), uids: [] }).uids.push(d.id); });
+  const ps = Object.values(by); if (ps.length < 6) return;
+  const roles = loboRoles(ps.length);
+  await db.collection(`groups/${g}/lobo`).add({ from: nowMs, players: ps.map((p, i) => ({ ...p, role: roles[i] })), notify: true });
+  await gref.set({ nextLoboAt: nowMs + (14 + rnd(8)) * 864e5 }, { merge: true });
+  await db.collection(`groups/${g}/messages`).add({ text: `@todos 🐺 ¡Empieza Lobo y pueblo! Entre vosotros hay ${roles.filter(r => r === 'lobo').length} lobos. Mirad vuestro rol en Eventos (sin que nadie vea la pantalla). Esta noche, los lobos atacan…`, by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
+  console.log(`Grupo ${g}: nueva partida de lobo`);
+}
 // Avisos pendientes: Jokers y cartas que el máster ha lanzado desde la app (notify: true)
 async function notifyPending(g) {
   for (const [coll, title, body] of [
     ['jokers', '🃏 ¡Eres el nuevo Joker!', 'Nadie lo sabe. Una vez al día puedes trucar votos o minijuegos. Que no te pillen…'],
-    ['cards', '🎲 ¡Carta del destino!', 'Te ha tocado una carta. Tienes 24 h para usarla: mira la pestaña Eventos.']]) {
+    ['cards', '🎲 ¡Carta del destino!', 'Te ha tocado una carta. Tienes 24 h para usarla: mira la pestaña Eventos.'],
+    ['lobo', '🐺 ¡Empieza Lobo y pueblo!', 'Mira tu rol secreto en la pestaña Eventos, sin que nadie vea tu pantalla.']]) {
     const snap = await db.collection(`groups/${g}/${coll}`).where('notify', '==', true).get();
     for (const d of snap.docs) {
-      const v = d.data(), uids = v.uids || v.toUids || [];
+      const v = d.data(), uids = v.uids || v.toUids || (v.players || []).flatMap(p => p.uids || []);
       await d.ref.update({ notify: false });
       await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title, body, url: './#eventos' }, 864e2)));
       console.log(`Grupo ${g}: aviso pendiente de ${coll}`);
@@ -307,6 +345,7 @@ if (modes.has('results') || modes.has('card') || modes.has('joker')) {
     if (!modes.has('joker')) { try { await maybeIssueCard(g, modes.has('card')); } catch (e) { console.error('carta', g, e.message); } }
     if (!modes.has('card')) { try { await maybeRotateJoker(g, modes.has('joker')); } catch (e) { console.error('joker', g, e.message); } }
     try { await notifyPending(g); } catch (e) { console.error('avisos', g, e.message); }
+    if (!modes.has('card') && !modes.has('joker')) { try { await lobo(g); } catch (e) { console.error('lobo', g, e.message); } }
   }
 }
 
