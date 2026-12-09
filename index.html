@@ -134,6 +134,78 @@ main{overflow-x:hidden;touch-action:pan-y}
 @keyframes inL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
 @keyframes inR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.in-left,.in-right{animation:none}}
+/* ===== rediseño: barra inferior, ayudas, filas compactas ===== */
+body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding:4px 0 env(safe-area-inset-bottom)}
+.nav button{position:relative;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:12px;font-weight:700;padding:8px 0 6px;min-height:54px;cursor:pointer}
+.nav button svg{width:22px;height:22px}
+.nav button.on{color:var(--txt)}
+.nav button.on::before{content:"";position:absolute;top:-5px;left:32%;right:32%;height:3px;border-radius:2px;background:var(--txt)}
+.nav .badge{position:absolute;top:2px;left:56%;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center;box-sizing:border-box}
+.fab{bottom:calc(78px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:26px}
+.chatbar{bottom:calc(63px + env(safe-area-inset-bottom));padding-bottom:8px}
+#view-txat{padding-bottom:80px}
+.hint{background:#1a2330;color:#c9d6e6;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;margin:0 0 12px}
+.qhelp{flex:none;width:26px;height:26px;border-radius:13px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-weight:800;font-size:14px;padding:0;cursor:pointer;line-height:24px}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
+.sechead h3{margin:0;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:12px;padding:4px;margin:0 0 12px}
+.seg button{border:0;border-radius:9px;height:38px;background:none;color:var(--mut);font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--txt);color:#111}
+.qcard{background:var(--card);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.qnum{flex:none;width:24px;height:24px;border-radius:12px;background:var(--card2);font-size:13px;font-weight:800;display:grid;place-items:center}
+.qnum.ok{background:var(--berdea);color:#06210f}
+.prog{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--berdea)}
+.evstrip{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin:0 0 12px;width:100%;font:inherit;color:var(--txt);text-align:left;cursor:pointer}
+.evcard{background:var(--card);border-radius:14px;padding:12px 14px;margin:0 0 10px;border:1px solid var(--line)}
+.evt{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:16px}
+.tag{font-size:11px;font-weight:800;letter-spacing:.06em;border:1px solid currentColor;border-radius:6px;padding:1px 6px}
+.helpsteps{list-style:none;margin:12px 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}
+.helpsteps li{display:flex;gap:12px;font-size:15px;line-height:1.4}
+.helpsteps li>span{flex:none;width:26px;height:26px;border-radius:13px;background:var(--card2);display:grid;place-items:center;font-weight:800;font-size:13px}
+.pcard{padding:9px 14px;gap:10px;align-items:center}
+.av{flex:0 0 32px;height:32px;font-size:14px}
+.plast{-webkit-line-clamp:1;font-size:13px}
+.pcard.open .plast{-webkit-line-clamp:4}
+.pexp{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 14px 10px 56px;background:var(--card)}
+.pexp .reacts button{opacity:1;padding:4px 8px;border:1px solid var(--line);border-radius:15px;margin-right:4px;background:var(--card2)}
+.pexp .reacts .gbtn{border-left:1px solid var(--line);border-radius:15px;padding-left:8px;margin-left:0}
+.pexp .reacts button.on{background:#3a3f47;border-color:var(--txt)}
+section.list{margin:0 0 10px}
+.lhead{padding:8px 14px;font-size:14px}
+.more{display:block;width:100%;background:var(--card);border:0;border-top:1px solid var(--line);color:var(--mut);padding:10px;font:inherit;font-size:13px;cursor:pointer}
+.switch{appearance:none;-webkit-appearance:none;width:46px!important;height:28px;border-radius:14px;background:var(--card2);border:1px solid var(--line);position:relative;padding:0!important;flex:none;cursor:pointer;margin:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:#fff;transition:left .15s}
+.switch:checked{background:var(--berdea);border-color:var(--berdea)}.switch:checked::after{left:21px}
+.evrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.evrow .sw{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--mut)}
+details.sec{border-top:1px solid var(--line)}
+details.sec>summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"▾";color:var(--mut)}
+details.sec[open]>summary::after{content:"▴"}
+details.sec>div{padding:0 0 14px}
+.tourdots{display:flex;gap:6px;justify-content:center;margin:16px 0 12px}.tourdots i{width:8px;height:8px;border-radius:4px;background:#4a4f57}.tourdots i.on{width:22px;background:var(--txt)}
+.snipe{position:fixed;inset:0;z-index:100;background:radial-gradient(circle at 50% 45%,#1a1416 0,#050506 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;overflow:hidden}
+.snipe .who{position:relative;font-size:clamp(34px,11vw,56px);font-weight:900;letter-spacing:.02em;color:#eceef1;padding:0 10px}
+.snipe .who::after{content:"";position:absolute;left:-4px;right:-4px;top:52%;height:6px;background:#e01e1e;border-radius:3px;transform:scaleX(0);transform-origin:left;animation:strike .25s 2.35s forwards}
+.snipe .target{position:relative;display:grid;place-items:center;min-height:120px}
+.snipe .scope{position:absolute;width:230px;height:230px;left:50%;top:50%;margin:-115px 0 0 -115px;pointer-events:none;animation:aim 2.1s cubic-bezier(.3,.1,.2,1) forwards,fade .4s 2.5s forwards}
+.snipe .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;animation:flash .35s 2.1s}
+.snipe .hole{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#000 0 35%,#3a0b0b 36% 55%,transparent 56%);opacity:0;animation:show .01s 2.15s forwards}
+.snipe .stamp{font-size:clamp(38px,13vw,64px);font-weight:900;color:#e01e1e;border:5px solid #e01e1e;border-radius:10px;padding:2px 18px;letter-spacing:.08em;transform:rotate(-10deg) scale(2.4);opacity:0;animation:stamp .3s 2.6s forwards}
+.snipe .sub{color:#c7ccd3;font-size:16px;opacity:0;animation:show .3s 3.1s forwards;max-width:320px;line-height:1.4}
+.snipe .tap{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));color:#7d848e;font-size:13px;opacity:0;animation:show .3s 3.6s forwards}
+.snipe.shake{animation:shake .35s 2.1s}
+@keyframes aim{0%{transform:translate(-120px,160px)}35%{transform:translate(90px,-60px)}65%{transform:translate(-30px,30px)}85%{transform:translate(8px,-6px)}100%{transform:none}}
+@keyframes fade{to{opacity:0}}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+@keyframes strike{to{transform:scaleX(1)}}
+@keyframes stamp{to{transform:rotate(-10deg) scale(1);opacity:1}}
+@keyframes show{to{opacity:1}}
+@keyframes shake{20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,3px)}80%{transform:translate(3px,-2px)}}
+@media (prefers-reduced-motion:reduce){.snipe .scope{animation:none}.snipe.shake{animation:none}}
+.lstep{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -173,21 +245,18 @@ main{overflow-x:hidden;touch-action:pan-y}
   </g>
 </svg>
 <span class="wm">BLACK<b>LIST</b></span></h1>
-    <span><button class="iconbtn" id="btnStats" aria-label="Estadísticas">🏆</button><button class="iconbtn" id="btnSettings" aria-label="Ajustes">⚙️</button></span>
-  </div>
-  <div class="tabs">
-    <button class="tab on" data-view="motiboak">Motivos</button>
-    <button class="tab" data-view="galderak">Preguntas <span class="badge" id="qBadge" hidden></span></button>
-    <button class="tab" data-view="txat">Chat <span class="badge" id="cBadge" hidden></span></button>
+    <span><button class="iconbtn" id="btnHelp" aria-label="Cómo se juega">❓</button><button class="iconbtn" id="btnStats" aria-label="Estadísticas">🏆</button><button class="iconbtn" id="btnSettings" aria-label="Ajustes">⚙️</button></span>
   </div>
   <p class="mode" id="modeInfo"></p>
 </header>
 
 <main>
-  <div id="view-motiboak"></div>
-  <div id="view-galderak" hidden></div>
+  <div id="view-hoy"></div>
+  <div id="view-listas" hidden></div>
   <div id="view-txat" hidden></div>
+  <div id="view-eventos" hidden></div>
 </main>
+<nav class="nav" id="nav"><button data-view="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Hoy<span class="badge" id="qBadge" hidden></span></button><button data-view="listas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Listas<span class="badge" id="lBadge" hidden></span></button><button data-view="txat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat<span class="badge" id="cBadge" hidden></span></button><button data-view="eventos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>Eventos<span class="badge" id="eBadge" hidden></span></button></nav>
 
 <button class="fab" id="fab" aria-label="Nuevo motivo">🎤</button>
 <div class="chatbar" id="chatbar" hidden>
@@ -222,40 +291,49 @@ main{overflow-x:hidden;touch-action:pan-y}
 
 <!-- Ajustes -->
 <dialog id="dlgSettings"><div class="sheet">
-  <div class="sheethead"><h2>Ajustes</h2><button class="iconbtn" data-close>✕</button></div>
-  <label for="setName">Tu nombre</label>
-  <input id="setName" maxlength="40">
-  <div id="groupBox">
-    <label>Grupo</label>
-    <div class="row"><input id="setGroup" readonly><button class="btn sm" id="btnShare" style="flex:0 0 auto">Compartir</button></div>
-    <button class="linkbtn" id="btnChangeGroup" style="margin-top:6px">Cambiar de grupo</button>
-  </div>
-  <div id="masterBox">
-    <label>Personas <span class="chip" style="background:var(--txt);color:#111">👑 máster</span></label>
-    <div class="row"><input id="newPersonName" placeholder="Nombre" maxlength="40"><button class="btn sm pri" id="btnAddPerson" style="flex:0 0 auto">Añadir</button></div>
-    <div id="peopleList"></div>
-    <label>Usuarios que votan</label>
-    <p class="muted" style="margin:0 0 4px">Cada móvil que entra al grupo. Quien no abre la app en 3 días deja de contar para «han votado todos», y varios móviles con el mismo nombre cuentan como una persona.</p>
-    <div id="memberList"></div>
-    <label for="setPer2">Puntos por lista en el ámbito de preguntas</label>
-    <input id="setPer2" type="number" min="5" max="500" step="1">
-    <label>Reiniciar</label>
-    <p class="muted" style="margin:0 0 8px">Pone a todos a 0 y en Lista Berdea en ese ámbito. No se puede deshacer desde la app.</p>
-    <div class="row">
-      <button class="btn up" id="btnResetMot">Reiniciar Motivos</button>
-      <button class="btn up" id="btnResetPreg">Reiniciar Preguntas</button>
+  <div class="sheethead"><h2>Ajustes</h2><button class="iconbtn" data-close aria-label="Cerrar">✕</button></div>
+  <details class="sec" open><summary>Tú</summary><div>
+    <label for="setName" style="margin-top:0">Tu nombre</label>
+    <input id="setName" maxlength="40">
+    <label for="setLang">Idioma del dictado</label>
+    <select id="setLang"><option value="es-ES">Castellano</option><option value="eu-ES">Euskera</option></select>
+    <div id="notifBox">
+      <label>Notificaciones</label>
+      <button class="btn" id="btnNotif" style="width:100%">Activar notificaciones</button>
+      <p class="muted" id="notifInfo"></p>
     </div>
+  </div></details>
+  <details class="sec" id="groupBox"><summary>Grupo</summary><div>
+    <div class="row"><input id="setGroup" readonly><button class="btn sm" id="btnShare" style="flex:0 0 auto">Compartir</button></div>
+    <button class="linkbtn" id="btnChangeGroup" style="margin-top:8px">Cambiar de grupo</button>
+  </div></details>
+  <div id="masterBox">
+    <details class="sec" id="evSec"><summary>🎪 Eventos <span class="chip" style="background:var(--txt);color:#111">👑 máster</span></summary><div>
+      <p class="muted" style="margin:0 0 6px">«Al azar»: el evento sale solo cada pocos días. «Lanzar»: empieza ahora mismo.</p>
+      <div id="evPanel"></div>
+    </div></details>
+    <details class="sec" id="qBankSec"><summary><span>Banco de preguntas <span id="qPendCount"></span></span></summary><div id="qBank"></div></details>
+    <details class="sec"><summary>Personas y móviles</summary><div>
+      <div class="row"><input id="newPersonName" placeholder="Nombre" maxlength="40"><button class="btn sm pri" id="btnAddPerson" style="flex:0 0 auto">Añadir</button></div>
+      <div id="peopleList"></div>
+      <label>Usuarios que votan</label>
+      <p class="muted" style="margin:0 0 4px">Cada móvil que entra al grupo. Quien no abre la app en 3 días deja de contar para «han votado todos», y varios móviles con el mismo nombre cuentan como una persona.</p>
+      <div id="memberList"></div>
+    </div></details>
+    <details class="sec"><summary>Puntos por lista (Preguntas)</summary><div>
+      <input id="setPer2" type="number" min="5" max="500" step="1">
+    </div></details>
+    <details class="sec"><summary style="color:var(--danger)">Zona peligrosa</summary><div>
+      <p class="muted" style="margin:0 0 8px">Pone a todos a 0 y en Lista Berdea en ese ámbito. No se puede deshacer desde la app.</p>
+      <div class="row">
+        <button class="btn up" id="btnResetMot">Reiniciar Motivos</button>
+        <button class="btn up" id="btnResetPreg">Reiniciar Preguntas</button>
+      </div>
+    </div></details>
   </div>
   <div id="demoRoleBox">
     <label>Demo</label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--txt);font-size:15px;margin:0"><input type="checkbox" id="demoMember" style="width:22px;height:22px"> Ver la app como un miembro (sin permisos de máster)</label>
-  </div>
-  <label for="setLang">Idioma del dictado</label>
-  <select id="setLang"><option value="es-ES">Castellano</option><option value="eu-ES">Euskera</option></select>
-  <div id="notifBox">
-    <label>Notificación diaria</label>
-    <button class="btn" id="btnNotif" style="width:100%">Activar notificaciones</button>
-    <p class="muted" id="notifInfo"></p>
   </div>
   <button class="btn pri" id="btnSaveSettings" style="width:100%;margin-top:16px">Guardar</button>
 </div></dialog>
@@ -292,6 +370,32 @@ main{overflow-x:hidden;touch-action:pan-y}
 <dialog id="dlgPick"><div class="sheet">
   <div class="sheethead"><h2 id="pickTitle"></h2><button class="iconbtn" data-close>✕</button></div>
   <div id="pickList" style="margin-top:10px"></div>
+</div></dialog>
+
+<!-- Ayuda -->
+<dialog id="dlgHelp"><div class="sheet">
+  <div class="sheethead"><h2 id="helpTitle"></h2><button class="iconbtn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="muted" id="helpSub" style="margin:0"></p>
+  <ol class="helpsteps" id="helpSteps"></ol>
+  <button class="btn pri" data-close style="width:100%">Entendido</button>
+</div></dialog>
+
+<!-- Tutorial -->
+<dialog id="dlgTour"><div class="sheet">
+  <p class="muted" id="tourStep" style="margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.08em"></p>
+  <div id="tourBody"></div>
+  <div class="tourdots" id="tourDots"></div>
+  <button class="btn pri" id="tourNext" style="width:100%">Siguiente</button>
+  <button class="linkbtn" id="tourSkip" style="display:block;margin:12px auto 0">Saltar</button>
+</div></dialog>
+
+<!-- Proponer pregunta -->
+<dialog id="dlgPropose"><div class="sheet">
+  <div class="sheethead"><h2>✍️ Proponer pregunta</h2><button class="iconbtn" data-close aria-label="Cerrar">✕</button></div>
+  <p class="hint">Describe una situación y termina con «¿Quién?». El máster la revisa y, si la aprueba, puede salir cualquier día.</p>
+  <textarea id="propQ" maxlength="300" placeholder="Ej.: Llega tarde a su propio cumpleaños. ¿Quién?"></textarea>
+  <button class="btn pri" id="btnPropose" style="width:100%;margin-top:10px">Enviar al máster</button>
+  <div id="myProps" style="margin-top:10px"></div>
 </div></dialog>
 
 <!-- Confirmación -->
@@ -342,7 +446,7 @@ const GROUP = () => (SHARED ? (me.group || '') : 'demo');
 const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
 const _gameCache = {};
-function gameOf(date) {
+function baseGame(date) {
   const g = GROUP(); if (!date || date < EPOCH) return null;
   const key = g + '|' + date; if (key in _gameCache) return _gameCache[key];
   let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, res = null;
@@ -353,7 +457,16 @@ function gameOf(date) {
   }
   return (_gameCache[key] = res);
 }
-const isInverted = date => !!date && date >= EPOCH && !gameOf(date) && hash(GROUP() + '|inv|' + date) % 6 === 0;
+// El máster puede apagar el «al azar» de cada evento (evLog: [[desde, on]]) o forzar un día concreto (evDay[fecha] = 'normal' | 'inv' | 'game:<id>')
+const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true };
+function autoOn(k, date) { let on = EV_DEF[k]; for (const [d, v] of ((state.settings.evLog || {})[k] || [])) if (d <= date) on = v; return on; }
+const dayOverride = date => (state.settings.evDay || {})[date];
+function gameOf(date) {
+  const o = dayOverride(date); if (o) return o.startsWith('game:') ? o.slice(5) : null;
+  return autoOn('juegos', date) ? baseGame(date) : null;
+}
+const isInverted = date => { const o = dayOverride(date); if (o) return o === 'inv';
+  return !!date && date >= EPOCH && !gameOf(date) && autoOn('invertido', date) && hash(GROUP() + '|inv|' + date) % 6 === 0; };
 const scoreDocs = date => Object.entries(state.scores).filter(([, x]) => x.date === date && (x.at || 0) >= resetAt('resetPreguntasAt'));
 
 // Usuarios que cuentan para "han votado todos": los que han abierto la app en los últimos 3 días,
@@ -404,13 +517,13 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
 
 function pickQuestions(date, group) {
-  const pool = [...BANK, ...Object.values(state.questions).map(q => q.text)];
+  const pool = [...BANK, ...Object.values(state.questions).filter(q => !q.pending).map(q => q.text)];
   const used = new Set(Object.values(state.days).flatMap(d => d.qs || []));
   let fresh = pool.filter(q => !used.has(q));
   if (fresh.length < 3) fresh = pool.slice();
@@ -486,7 +599,7 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
-    for (const coll of ['approvals', 'cards', 'scores']) {
+    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations']) {
       fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
         const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
       }, err => console.error(coll, err));
@@ -624,6 +737,15 @@ function calcMotivos() {
     });
   }
   evs.push(...fx.ops);
+  // Acusaciones al Joker: si aciertas, +2 al Joker desenmascarado; si fallas, +1 para ti
+  for (const [id, a] of Object.entries(state.accusations)) {
+    if ((a.at || 0) < r0) continue;
+    const j = state.jokers[a.jokerId]; if (!j) continue;
+    const jp = personOfName(j.name), acc = personOfName((state.members[a.uid] || {}).name || a.name);
+    const first = jokerCaught({ id: a.jokerId, ...j });
+    if (a.accusedPid === jp) { if (first && first.at === a.at && first.uid === a.uid && jp) evs.push({ id: 'acc-' + id, personId: jp, delta: 2, reason: `🃏 Desenmascarado como Joker por ${a.name || '¿?'}`, at: a.at, virtual: true }); }
+    else if (acc) evs.push({ id: 'acc-' + id, personId: acc, delta: 1, reason: `🃏 Acusó a ${pname(a.accusedPid)} de ser el Joker… y falló`, at: a.at, virtual: true });
+  }
   evs.sort((a, b) => a.at - b.at);
   for (const e of evs) {
     if (e.swap) {
@@ -655,11 +777,34 @@ function voteWeights() {
     return dbl.some(d => d.date === v.date && d.uids.includes(v.voter)) ? 2 : 1;
   };
 }
+/* ---------- 🃏 Joker ---------- */
+// El servidor elige un Joker secreto al azar cada 3-8 días. Una vez al día puede manipular votos o minijuegos.
+function currentJoker() {
+  const now = Date.now();
+  const list = Object.entries(state.jokers).map(([id, j]) => ({ id, ...j })).filter(j => j.from <= now && !j.endedAt && !(j.until && now >= j.until)).sort((a, b) => b.from - a.from);
+  return list[0] || null;
+}
+function jokerCaught(j) {
+  const pid = personOfName(j.name);
+  const hit = Object.values(state.accusations).filter(a => a.jokerId === j.id && a.accusedPid === pid).sort((a, b) => a.at - b.at)[0];
+  return hit || null;
+}
+const amJoker = () => { const j = currentJoker(); return j && (j.uids || []).includes(store.voter) && !jokerCaught(j) ? j : null; };
+const jokerActsOn = date => Object.values(state.jokerActs).filter(a => a.date === date && (a.at || 0) >= resetAt('resetPreguntasAt'));
+function jokerVoteAdjust(date) {
+  const adj = {};
+  for (const a of jokerActsOn(date)) {
+    if (a.type === 'mover') { adj[a.fromPid] = (adj[a.fromPid] || 0) - 1; adj[a.toPid] = (adj[a.toPid] || 0) + 1; }
+    if (a.type === 'fantasma') adj[a.toPid] = (adj[a.toPid] || 0) + 1;
+  }
+  return adj;
+}
 function voteTally(date) {
   const t = {};
   const cm = canonMap();
   const w = voteWeights();
   for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; const n = w(v); if (n) t[k] = (t[k] || 0) + n; }
+  for (const [pid, d] of Object.entries(jokerVoteAdjust(date))) { const k = cm[pid] || pid; t[k] = Math.max(0, (t[k] || 0) + d); if (!t[k]) delete t[k]; }
   const arr = Object.entries(t).map(([id, n]) => ({ id, n })).sort((a, b) => b.n - a.n);
   // ranking con empates: mismo nº de votos = mismo puesto
   let rank = 0;
@@ -681,6 +826,10 @@ function gameTally(date) {
     const better = !best[pid] || (G.better === 'low' ? x.score < best[pid].n : x.score > best[pid].n);
     if (better) best[pid] = { id: pid, n: x.score, raw: x.raw };
   }
+  for (const a of jokerActsOn(date)) {
+    if (a.type === 'ruido' && best[a.pid]) { const b = best[a.pid]; b.n = Math.max(0, Math.round(b.n * (1 + (a.pct || 0) / 100))); if (b.raw != null) b.raw = null; }
+    if (a.type === 'cambiar' && best[a.aPid] && best[a.bPid]) { const A = best[a.aPid], B = best[a.bPid]; [A.n, B.n] = [B.n, A.n]; [A.raw, B.raw] = [B.raw, A.raw]; }
+  }
   return rankAndAward(Object.values(best), G.better).map(x => ({ ...x, label: G.fmt(x.n, x.raw) }));
 }
 function invertedTally(date) {
@@ -688,6 +837,7 @@ function invertedTally(date) {
   for (const p of activePeople()) t[p.id] = 0;
   const w = voteWeights();
   for (const v of validVotes()) if (v.date === date && state.people[v.personId]) { const k = cm[v.personId] || v.personId; const n = w(v); if (k in t && n) { t[k] += n; any = true; } }
+  for (const [pid, d] of Object.entries(jokerVoteAdjust(date))) { const k = cm[pid] || pid; if (k in t) { t[k] = Math.max(0, t[k] + d); any = true; } }
   if (!any) return [];
   return rankAndAward(Object.entries(t).map(([id, n]) => ({ id, n })), 'low').map(x => ({ ...x, label: `${x.n} voto${x.n === 1 ? '' : 's'}` }));
 }
@@ -711,22 +861,26 @@ function calcPreguntas() {
 const per2 = () => Math.max(5, parseInt(state.settings.per2) || DEFAULT_PER2);
 
 /* ======================= render ======================= */
-const VIEWS = ['motiboak', 'galderak', 'txat'];
-let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'motiboak';
+const VIEWS = ['hoy', 'listas', 'txat', 'eventos'];
+const OLD_VIEWS = { galderak: 'hoy', motiboak: 'listas' };
+let view = (h => VIEWS.includes(h) ? h : OLD_VIEWS[h] || 'hoy')(location.hash.slice(1));
+let listSeg = ls.get('lb_seg', 'mot');   // Listas: 'mot' (Motivos) o 'preg' (Preguntas)
+let openRow = null, showAllB = false;
 let chatError = '';
 function setView(v, dir) {
   view = v;
   const el = $('#view-' + v);
   el.classList.remove('in-left', 'in-right');
   if (dir) { void el.offsetWidth; el.classList.add(dir === 'left' ? 'in-left' : 'in-right'); }
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  document.querySelectorAll('#nav [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   VIEWS.forEach(x => { $('#view-' + x).hidden = x !== v; });
-  $('#fab').hidden = v !== 'motiboak';
+  $('#fab').hidden = !(v === 'listas' && listSeg === 'mot');
   $('#chatbar').hidden = v !== 'txat';
   if (v !== 'txat') $('#stkPanel').hidden = true;
-  history.replaceState(null, '', v === 'motiboak' ? '#' : '#' + v);
+  history.replaceState(null, '', v === 'hoy' ? '#' : '#' + v);
   if (v === 'txat') chatStick = true;
-  if (v === 'galderak') store && store.ensureDay(today()).catch(console.error);
+  if (v === 'hoy') store && store.ensureDay(today()).catch(console.error);
+  scrollTo(0, 0);
   render();
 }
 function avatar(name) { return esc((name || '?').trim().charAt(0).toUpperCase()); }
@@ -807,30 +961,37 @@ function renderMotivos() {
     const c = calc[p.id] || { p: 0, hist: [] }; const pos = listPos(c.p, PER1);
     by[pos.i].push({ ...p, ...c, ...pos, last: [...c.hist].reverse().find(h => !h.virtual) });
   }
-  return cardBanner() + LISTS.map((L, i) => {
+  // la Beltza primero: es la que interesa
+  return [2, 1, 0].map(i => {
+    const L = LISTS[i];
     const arr = by[i].sort((a, b) => b.p - a.p || a.name.localeCompare(b.name, 'es'));
-    const rows = arr.map(x => {
+    const cap = i === 0 && !showAllB && arr.length > 4 ? 3 : arr.length;
+    const rows = arr.slice(0, cap).map(x => {
       const dots = i < 2
         ? Array.from({ length: PER1 }, (_, k) => `<span class="dot ${k < x.inList ? 'f' : ''}"></span>`).join('')
         : `<span>${x.p} pts</span>`;
       const last = x.last
         ? (x.last.pendingOpen ? '<span class="muted">⏳</span>' : `<span class="${x.last.delta > 0 ? 'up' : 'down'}">${x.last.delta > 0 ? '▲' : '▼'}</span>`) + ` ${esc(x.last.reason || '(sin motivo)')}`
         : 'Sin motivos todavía';
-      const badges = (fxNow.immune[x.id] ? ' 🛡️' : '') + (fxNow.judge[x.id] ? ' 👑' : '');
-      return `<div class="pcard" data-person="${esc(x.id)}">
+      const badges = (fxNow.immune[x.id] ? ' 🛡️' : '') + (fxNow.judge[x.id] ? ' 👑' : '') + (x.p >= 3 * PER1 ? ' 💀' : '');
+      const open = openRow === x.id;
+      return `<div class="pcard ${open ? 'open' : ''}" data-person="${esc(x.id)}">
         <div class="av">${avatar(x.name)}</div>
         <div class="pmain"><div class="pname"><span>${esc(x.name)}${badges}</span><span class="dots">${dots}</span></div>
-        <div class="lastrow"><div class="plast">${last}</div>${x.last ? reactBar(x.last.id) : ''}</div></div></div>`;
+        <div class="plast">${last}</div></div></div>` +
+        (open ? `<div class="pexp">${x.last ? reactBar(x.last.id) : '<span></span>'}<button class="btn sm" data-hist="${esc(x.id)}">Historial</button></div>` : '');
     }).join('');
+    const more = cap < arr.length ? `<button class="more" data-more>Ver ${arr.length - cap} más</button>` : '';
     return `<section class="list l-${L.id}"><div class="lhead"><span>${L.name}</span><small>${arr.length}</small></div>
-      ${rows || '<div class="empty">Nadie por aquí.</div>'}</section>`;
+      ${rows || '<div class="empty">Nadie por aquí.</div>'}${more}</section>`;
   }).join('');
 }
 
 function resultsCard(title, date) {
   const r = dayTally(date), g = gameOf(date), inv = isInverted(date);
-  const head = g ? `🎮 ${GAMES[g].e} ${GAMES[g].n} · ${title}` : inv ? `🔄 ¡Día invertido! · ${title}` : title;
-  const note = inv ? '<p class="muted" style="margin:0 0 8px">Sorpresa: hoy los MENOS votados se llevan los puntos.</p>' : '';
+  const head = g ? `🎮 ${GAMES[g].e} ${GAMES[g].n} · ${title}` : inv ? `🔄 ¡Día invertido! · ${title} <button class="qhelp" data-help="invertido" aria-label="Qué es el día invertido" style="margin-left:6px">?</button>` : title;
+  const note = (inv ? '<p class="muted" style="margin:0 0 8px">Sorpresa: hoy los MENOS votados se llevan los puntos.</p>' : '')
+    + (jokerActsOn(date).length ? '<p class="muted" style="margin:0 0 8px">🃏 El Joker ha actuado hoy… ¿quién habrá sido?</p>' : '');
   return `<div class="card"><h3>${head}</h3>${note}` + (r.length
     ? r.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(pname(x.id))}</span><span><span class="muted">${esc(x.label || '')}</span> · +${x.pts}</span></div>`).join('')
     : `<p class="muted">${g ? 'Nadie jugó.' : 'Nadie votó.'}</p>`) + `</div>`;
@@ -855,9 +1016,14 @@ function pastDays() {
     return `<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer;font-weight:700">${esc(label)}${g ? ' · 🎮' : inv ? ' · 🔄 invertido' : ''}</summary>${body}<div class="muted" style="font-size:13px;margin-top:6px">${inv ? 'Puntos para los menos votados: ' : 'Top: '}${top || '—'}</div></details>`;
   }).join('') + `</div>`;
 }
-function renderPreguntas() {
+function hoyStrip() {
+  const j = currentJoker(); if (!j || jokerCaught(j)) return '';
+  const mine = amJoker(), acted = mine && state.jokerActs[`${today()}_${store.voter}`];
+  return `<button class="evstrip" data-goview="eventos" style="border-color:#8b5cf6"><span style="font-size:22px">🃏</span><span style="flex:1;min-width:0"><b>${mine ? 'Eres el Joker (secreto)' : 'Hay un Joker suelto'}</b><br><span class="muted" style="font-size:12px">${mine ? (acted ? 'Hoy ya has actuado' : 'Aún puedes actuar hoy · toca aquí') : 'Manipula votos y juegos · toca para acusar'}</span></span><span class="muted">›</span></button>`;
+}
+function renderHoy() {
   const people = activePeople(); const t = today(); const day = state.days[t]; const ph = phase();
-  let html = '';
+  let html = hoyStrip() + cardBanner();
   if (!people.length) {
     html += `<div class="card"><p>${isMaster() ? 'Añade personas en ⚙️ para poder votar.' : 'El máster todavía no ha añadido personas.'}</p></div>`;
   } else if (ph === 'antes') {
@@ -870,45 +1036,220 @@ function renderPreguntas() {
   } else if (gameOf(t)) {
     html += gameCard(t);
     if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
-  } else if (!day) {
+  } else if (!day || !(day.qs || []).length) {
     html += `<div class="card"><p class="muted">Cargando las preguntas de hoy…</p></div>`;
   } else {
-    const voter = store.voter;
-    html += `<div class="card"><h3>Preguntas de hoy</h3>` + day.qs.map((q, i) => {
+    const voter = store.voter, cm = canonMap();
+    const answered = [0, 1, 2].filter(i => voteOf(`${t}_${i}_${voter}`)).length;
+    html += `<div class="sechead"><span style="display:flex;align-items:center;gap:8px"><h3>Preguntas de hoy</h3><button class="qhelp" data-help="preguntas" aria-label="Cómo funcionan las preguntas">?</button></span><span class="muted" style="font-size:12px">${answered} de 3 respondidas</span></div>`;
+    html += day.qs.map((q, i) => {
       const myVote = voteOf(`${t}_${i}_${voter}`);
       const opts = (myVote ? '' : `<option value="">Elige a alguien…</option>`) + people.map(p =>
-        `<option value="${esc(p.id)}" ${myVote && (canonMap()[myVote.personId] || myVote.personId) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-      return `<div style="${i ? 'margin-top:16px;padding-top:14px;border-top:1px solid var(--line)' : ''}">
-        <p class="q">${i + 1}. ${esc(q)}</p>
-        <select data-vote="${i}">${opts}</select>
-        <p class="ok" ${myVote ? '' : 'hidden'}>✓ Votado</p></div>`;
-    }).join('') + `<p class="muted" style="margin-top:14px">🔒 Votación secreta. Han votado ${votersDone(t).length} de ${voterGroups().length}. Los resultados salen cuando hayan votado todos, o a las ${CLOSE_H}:00 como tarde.</p></div>`;
+        `<option value="${esc(p.id)}" ${myVote && (cm[myVote.personId] || myVote.personId) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+      return `<div class="qcard"><div style="display:flex;gap:10px;margin:0 0 10px"><span class="qnum ${myVote ? 'ok' : ''}">${myVote ? '✓' : i + 1}</span><p class="q" style="margin:0">${esc(q)}</p></div>
+        <select data-vote="${i}" aria-label="Pregunta ${i + 1}" ${myVote ? 'style="border-color:var(--berdea)"' : ''}>${opts}</select></div>`;
+    }).join('');
+    const n = voterGroups().length, d = votersDone(t).length;
+    html += `<div class="qcard" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-weight:700;font-size:14px">${d} de ${n} han votado</div><div class="prog"><i style="width:${n ? Math.round(d / n * 100) : 0}%"></i></div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Resultados</div><b>${CLOSE_H}:00</b></div></div>`;
+    html += `<p class="hint">Elige a quién le pega más cada frase. Nadie ve lo que votas y puedes cambiar tu voto hasta el final. A las ${CLOSE_H}:00, o cuando hayan votado todos, los 5 más votados suman 5, 4, 3, 2 y 1 puntos.</p>`;
     if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
   }
-
-  html += pastDays();
-
-  // listas del ámbito 2
+  html += `<button class="btn" style="width:100%;margin-top:4px" data-propose>✍️ Proponer una pregunta</button>`;
+  const pend = Object.values(state.questions).filter(q => q.pending).length;
+  if (isMaster() && pend) html += `<button class="btn" style="width:100%;margin-top:10px;border:1px solid var(--horia)" data-gopending>📝 ${pend} pregunta${pend === 1 ? '' : 's'} por aprobar</button>`;
+  return html;
+}
+function renderListasPreg() {
+  const people = activePeople();
   const tot = calcPreguntas(); const P = per2(); const by = [[], [], []];
   for (const p of people) { const pts = tot[p.id] || 0; const pos = listPos(pts, P); by[pos.i].push({ ...p, pts, ...pos }); }
-  html += LISTS.map((L, i) => {
+  return [2, 1, 0].map(i => {
+    const L = LISTS[i];
     const arr = by[i].sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name, 'es'));
     const rows = arr.map(x => `<div class="pcard" style="cursor:default"><div class="av">${avatar(x.name)}</div><div class="pmain">
       <div class="pname"><span>${esc(x.name)}</span><span class="dots">${i < 2 ? `${x.inList}/${P}` : `${x.pts} pts`}</span></div>
       ${i < 2 ? `<div class="bar"><i style="width:${Math.min(100, x.inList / P * 100)}%"></i></div>` : ''}</div></div>`).join('');
     return `<section class="list l-${L.id}"><div class="lhead"><span>${L.name}</span><small>${arr.length}</small></div>${rows || '<div class="empty">Nadie por aquí.</div>'}</section>`;
   }).join('');
+}
+function renderListas() {
+  const seg = `<div class="seg" role="tablist"><button role="tab" data-seg="mot" class="${listSeg === 'mot' ? 'on' : ''}">Motivos</button><button role="tab" data-seg="preg" class="${listSeg === 'preg' ? 'on' : ''}">Preguntas</button></div>`;
+  const hint = listSeg === 'mot'
+    ? `<p class="hint"><span class="up">▲</span> te acerca a la Beltza, <span class="down">▼</span> te aleja. Cada lista tiene ${PER1} puntos: al llenarla pasas a la siguiente. Toca a alguien para ver sus motivos y reaccionar. <button class="linkbtn" data-help="motivos" style="color:#c9d6e6">Más</button></p>`
+    : `<p class="hint">Aquí se suman los puntos de las preguntas y minijuegos de cada día. Cada lista tiene ${per2()} puntos. <button class="linkbtn" data-help="preguntas" style="color:#c9d6e6">Más</button></p>`;
+  return seg + hint + (listSeg === 'mot' ? renderMotivos() : renderListasPreg());
+}
 
-  if (isMaster()) {
-    const own = Object.entries(state.questions).sort((a, b) => b[1].at - a[1].at);
-    html += `<div class="card"><h3>Banco de preguntas 👑</h3>
-    <textarea id="newQ" placeholder="Describe la situación y termina con «¿Quién?»" maxlength="300"></textarea>
-    <button class="btn pri" id="btnAddQ" style="width:100%;margin-top:10px">Añadir al banco</button>
-    <p class="muted" style="margin-top:8px">${BANK.length + own.length} preguntas en el banco (${own.length} añadidas por ti). Las nuevas pueden salir a partir de mañana.</p>
-    ${own.map(([id, q]) => `<div class="person-row"><span style="padding-right:10px">${esc(q.text)}</span><button class="linkbtn" data-delq="${esc(id)}">Borrar</button></div>`).join('')}</div>`;
-  }
+/* ---------- pestaña Eventos ---------- */
+function renderEventos() {
+  const t = today(); let act = '';
+  const mineCards = myCards();
+  if (mineCards.length) act += cardBanner(true);
+  act += jokerPanel();
+  if (gameOf(t) && phase() !== 'cerrada') { const G = GAMES[gameOf(t)];
+    act += `<div class="evcard"><div class="evt"><span>🎮 Día de minijuego</span><span class="tag" style="color:var(--berdea)">HOY</span></div>
+      <p class="muted" style="margin:4px 0 10px">${G.e} ${esc(G.n)}: ${esc(G.d)}</p>
+      <div class="row"><button class="btn sm" style="flex:0 0 auto" data-help="minijuego">Cómo funciona</button><button class="btn sm pri" data-goview="hoy">Ir a jugar</button></div></div>`; }
+  let html = `<p class="hint">Los eventos son sorpresas que cambian el juego durante unos días. Cuando sale uno nuevo te llega un aviso. Toca «Cómo funciona» en cada uno.</p>`;
+  html += `<div class="sechead"><h3>En marcha</h3></div>` + (act || `<p class="muted" style="margin:0 0 14px">Ahora mismo no hay ningún evento. Cuando salga uno, aparecerá aquí.</p>`);
+  const items = eventHistory();
+  html += `<div class="sechead"><h3>Últimos</h3></div>` + (items.length
+    ? `<div class="card" style="padding:0 14px">${items.map((x, k) => `<div style="padding:10px 0;${k ? 'border-top:1px solid var(--line)' : ''}"><div style="font-size:14px;font-weight:700">${x.t}</div><div class="muted" style="font-size:12px">${esc(fmtWhen(x.at))}</div></div>`).join('')}</div>`
+    : `<p class="muted">Todavía no ha pasado nada.</p>`);
+  html += `<div class="sechead" style="margin-top:14px"><h3>Qué puede salir</h3></div><div class="card" style="padding:4px 14px">` +
+    [['joker', '🃏 Joker secreto'], ['cartas', '🎲 Cartas del destino'], ['minijuego', '🎮 Días de minijuego'], ['invertido', '🔄 Día invertido']]
+      .map(([k, n], i) => `<button class="evrow" data-help="${k}" style="width:100%;background:none;border:0;${i ? '' : 'border-top:0;'}color:var(--txt);font:inherit;text-align:left;cursor:pointer"><span style="flex:1;font-weight:700">${n}</span><span class="muted">›</span></button>`).join('') + `</div>`;
   return html;
 }
+const fmtWhen = ms => { const d = new Date(ms), n = new Date(); const y = new Date(); y.setDate(n.getDate() - 1);
+  const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return dkey(d) === dkey(n) ? 'hoy ' + hm : dkey(d) === dkey(y) ? 'ayer ' + hm : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }); };
+function eventHistory() {
+  const now = Date.now(), t = today(), out = [], since = now - 14 * DAY;
+  for (const c of Object.values(state.cards)) {
+    const C = CARDS[c.type] || { e: '🎲', n: c.type };
+    if (c.used && !SECRET_CARDS.includes(c.type) && (c.usedAt || 0) > since) out.push({ at: c.usedAt, t: `🎲 ${esc(c.toName)} usó ${C.e} ${esc(C.n)}${c.targetPersonId ? ' con ' + esc(pname(c.targetPersonId)) : ''}` });
+    else if (!c.used && now > (c.expiresAt || 0) && c.expiresAt > since) out.push({ at: c.expiresAt, t: '🎲 Una carta del destino caducó sin usarse' });
+  }
+  for (const [id, j] of Object.entries(state.jokers)) {
+    const caught = jokerCaught({ id, ...j });
+    if (caught && caught.at > since) out.push({ at: caught.at, t: `🃏 ${esc(caught.name || '¿?')} desenmascaró al Joker: era ${esc(j.name)}` });
+    else if (!caught && (j.endedAt || (j.until && j.until < now)) && (j.endedAt || j.until) > since) out.push({ at: j.endedAt || j.until, t: '🃏 Un Joker se retiró sin que nadie lo descubriera' });
+  }
+  for (let k = 1; k <= 14; k++) {
+    const d = addDays(t, -k); if (d < EPOCH) break;
+    const at = new Date(d + 'T20:00:00').getTime();
+    if (gameOf(d)) { const G = GAMES[gameOf(d)], w = dayTally(d)[0]; out.push({ at, t: `🎮 ${G.e} ${esc(G.n)}${w ? ': ganó ' + esc(pname(w.id)) + ' (' + esc(w.label) + ')' : ''}` }); }
+    else if (isInverted(d)) out.push({ at, t: '🔄 Día invertido: puntos para los menos votados' });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 10);
+}
+
+/* ---------- 🎯 Francotirador: quien llena la Lista Beltza es «abatido» al abrir la app ---------- */
+// Cada vez que alguien llega a los 15 puntos (Beltza llena), a cada usuario se le muestra una vez el disparo
+function pendingSnipes() {
+  const calc = calcMotivos(), FULL = 3 * PER1, out = [];
+  for (const p of activePeople()) {
+    const h = [...((calc[p.id] || {}).hist || [])].reverse().find(x => x.after >= FULL && x.before < FULL);
+    if (h && (calc[p.id].p >= FULL) && !ls.get(`lb_shot_${p.id}_${h.at}`)) out.push({ pid: p.id, name: p.name, at: h.at, reason: h.reason });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+let sniping = false;
+function snipe() {
+  if (sniping || !store || document.querySelector('dialog[open]') || !ls.get('lb_tour')) return false;
+  const x = pendingSnipes()[0]; if (!x) return false;
+  sniping = true; ls.set(`lb_shot_${x.pid}_${x.at}`, 1);
+  const el = document.createElement('div'); el.className = 'snipe shake'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', `${x.name} ha sido abatido`);
+  el.innerHTML = `<div class="target"><div class="who">${esc(x.name)}</div>
+    <svg class="scope" viewBox="0 0 230 230" aria-hidden="true"><circle cx="115" cy="115" r="108" fill="none" stroke="#e01e1e" stroke-width="4"/><circle cx="115" cy="115" r="70" fill="none" stroke="#e01e1e" stroke-width="1.5" opacity=".6"/>
+    <path d="M115 0v95M115 135v95M0 115h95M135 115h95" stroke="#e01e1e" stroke-width="2.5"/><circle cx="115" cy="115" r="3" fill="#e01e1e"/></svg>
+    <div class="hole"></div></div><div class="flash"></div>
+    <div class="stamp">ABATIDO</div>
+    <div class="sub">${esc(x.name)} ha llenado la Lista Beltza.${x.reason ? `<br><span style="color:#7d848e;font-size:14px">Último motivo: «${esc(x.reason)}»</span>` : ''}</div>
+    <div class="tap">Toca para continuar</div>`;
+  document.body.appendChild(el);
+  setTimeout(() => { try { navigator.vibrate && navigator.vibrate([60, 40, 180]); } catch {} }, 2100);
+  const shown = Date.now();
+  el.addEventListener('click', () => { if (Date.now() - shown < 2600) return; el.remove(); sniping = false; setTimeout(() => { if (!snipe()) autoHelp(); }, 200); });
+  return true;
+}
+
+/* ---------- ayudas ---------- */
+const HELP = {
+  preguntas: ['❓ Las preguntas del día', 'Cada día a las 8:00', [
+    'Salen 3 frases. En cada una eliges a quién del grupo le pega más.',
+    'Es secreto: nadie ve lo que votas ni cómo va la votación. Puedes cambiar tu voto, pero no dejarlo en blanco.',
+    `A las ${CLOSE_H}:00, o antes si ya han votado todos, salen los resultados: los 5 más votados suman 5, 4, 3, 2 y 1 puntos.`,
+    'Esos puntos te llevan por las listas de Preguntas (pestaña Listas → Preguntas). Cualquiera puede proponer preguntas nuevas.']],
+  motivos: ['📋 Los motivos', 'Lo que hacéis en la vida real', [
+    'Cualquiera puede apuntar un motivo con el micro: ▲ si alguien la lía (sube hacia la Beltza) o ▼ si hace algo bueno (baja).',
+    'Cada lista tiene 5 puntos. Empiezas en Berdea; al llenarla pasas a Horia y luego a la Beltza, la lista negra.',
+    'Para que un ▼ cuente, otros 3 tienen que aprobarlo con ✅. Así nadie se baja solo.',
+    'Toca a alguien para reaccionar 😂 😐 😡 o dar un mazazo de juez. Cada 3 mazazos en un motivo, +1 punto.']],
+  eventos: ['🎪 Los eventos', 'Sorpresas que cambian el juego', [
+    'De vez en cuando sale un evento: un Joker secreto, una carta del destino, un día de minijuego o un día invertido.',
+    'Cuando sale uno te llega un aviso y aparece en la pestaña Eventos.',
+    'Cada evento tiene su «Cómo funciona». Si dudas, tócalo.']],
+  joker: ['🃏 El Joker', 'Evento secreto · dura unos días', [
+    'Una persona del grupo es el Joker en secreto. Ni el máster sabe quién es.',
+    'Una vez al día puede trucar las votaciones (mover un voto o meter uno fantasma) o un minijuego (cambiar puntuaciones o meter ruido). En los resultados se avisa si ha actuado, pero no quién.',
+    'Cada uno tiene una sola acusación por Joker. Si aciertas, el Joker sube +2 en Motivos y pierde el poder. Si fallas, subes tú +1.']],
+  cartas: ['🎲 Cartas del destino', 'Cada 2–3 días le toca a alguien', [
+    'A alguien al azar le toca una carta. Solo lo sabe esa persona, y tiene 24 h para usarla.',
+    'Hay cartas para quitar o sumar puntos, cambiarse los puntos con otro, inmunidad, juez con mazazos dobles, voto doble, anular votos…',
+    'Cuando se usa, se anuncia en el chat. La inmunidad y el juez son secretos hasta que se notan.']],
+  minijuego: ['🎮 Día de minijuego', 'Sin aviso, cada pocos días', [
+    'Algunos días, en vez de preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria o diana.',
+    'Solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado.',
+    `A las ${CLOSE_H}:00, o cuando hayan jugado todos, los 5 mejores suman 5, 4, 3, 2 y 1 puntos en Preguntas.`]],
+  invertido: ['🔄 Día invertido', 'Sorpresa total', [
+    'Algunos días de preguntas, sin avisar, el reparto se da la vuelta.',
+    'Los puntos se los llevan los MENOS votados, no los más votados.',
+    'Solo se descubre cuando salen los resultados.']],
+};
+function openHelp(k) {
+  const H = HELP[k]; if (!H) return;
+  $('#helpTitle').textContent = H[0]; $('#helpSub').textContent = H[1];
+  $('#helpSteps').innerHTML = H[2].map((x, i) => `<li><span>${i + 1}</span><div>${esc(x)}</div></li>`).join('');
+  if (!$('#dlgHelp').open) $('#dlgHelp').showModal();
+  ls.set('lb_help_' + k, 1);
+}
+// La primera vez que te encuentras un evento, se explica solo
+function autoHelp() {
+  if (!store || sniping || document.querySelector('dialog[open]') || !ls.get('lb_tour')) return;
+  const t = today(), j = currentJoker();
+  const need = (j && !jokerCaught(j) && 'joker') || (myCards().length && 'cartas') || (gameOf(t) && phase() === 'abierta' && 'minijuego')
+    || (isInverted(t) && phase() === 'cerrada' && 'invertido');
+  if (need && !ls.get('lb_help_' + need)) openHelp(need);
+}
+const TOUR = [
+  ['Nadie quiere acabar en la lista negra', `<p>Todos empezáis en verde. Lo que hacéis puede subiros o bajaros.</p>
+    <div class="lstep" style="background:var(--berdea);color:#06210f"><b>Berdea</b><span>Aquí empiezas. Todo bien.</span></div>
+    <div class="lstep" style="background:var(--horia);color:#2b2100"><b>Horia</b><span>Aviso: vas por mal camino.</span></div>
+    <div class="lstep" style="background:#000;border:1px solid #333"><b>Beltza</b><span>Estás en el punto de mira.</span></div>
+    <p class="muted">Cada lista tiene ${PER1} puntos. Cuando llenas una, pasas a la siguiente.</p>`],
+  ['Motivos: lo que pasa en la vida real', `<p>Pulsa el 🎤 en <b>Listas</b> y cuenta lo que ha hecho alguien.</p>
+    <p><span class="up">▲ Sube</span> si la ha liado. <span class="down">▼ Baja</span> si ha hecho algo bueno (necesita 3 ✅ de otros).</p>
+    <p class="muted">Toca a una persona para reaccionar 😂 😐 😡 o darle un mazazo de juez: cada 3 mazazos, +1.</p>`],
+  ['Preguntas: cada día a las 8:00', `<p>En <b>Hoy</b> salen 3 frases. Votas en secreto a quién le pega más cada una.</p>
+    <p>A las ${CLOSE_H}:00 salen los resultados: los 5 más votados suman puntos en las listas de Preguntas.</p>
+    <p class="muted">Tú también puedes proponer preguntas nuevas.</p>`],
+  ['Eventos: sorpresas', `<p>De vez en cuando pasa algo: un <b>Joker</b> secreto que trucа resultados, <b>cartas del destino</b>, <b>minijuegos</b> o días <b>invertidos</b>.</p>
+    <p>Los verás en la pestaña <b>Eventos</b>, cada uno con su «Cómo funciona».</p>
+    <p class="muted">¿Dudas? Pulsa ❓ arriba cuando quieras.</p>`],
+];
+let tourI = 0;
+function openTour() { tourI = 0; showTour(); if (!$('#dlgTour').open) $('#dlgTour').showModal(); }
+function showTour() {
+  const [h, b] = TOUR[tourI];
+  $('#tourStep').textContent = `CÓMO SE JUEGA · ${tourI + 1} DE ${TOUR.length}`;
+  $('#tourBody').innerHTML = `<h2 style="font-size:24px;line-height:1.2;margin:0 0 12px">${h}</h2>${b}`;
+  $('#tourDots').innerHTML = TOUR.map((_, i) => `<i class="${i === tourI ? 'on' : ''}"></i>`).join('');
+  $('#tourNext').textContent = tourI === TOUR.length - 1 ? '¡A jugar!' : 'Siguiente';
+}
+$('#tourNext').addEventListener('click', () => { if (tourI < TOUR.length - 1) { tourI++; showTour(); } else $('#dlgTour').close(); });
+$('#tourSkip').addEventListener('click', () => $('#dlgTour').close());
+$('#dlgTour').addEventListener('close', () => { ls.set('lb_tour', 1); setTimeout(() => { if (!snipe()) autoHelp(); }, 300); });
+$('#btnHelp').addEventListener('click', openTour);
+
+/* ---------- proponer preguntas ---------- */
+function renderMyProps() {
+  const mine = Object.values(state.questions).filter(q => q.byUid === store.voter).sort((a, b) => b.at - a.at).slice(0, 5);
+  $('#myProps').innerHTML = mine.length ? `<p class="muted" style="margin:8px 0 4px">Tus últimas propuestas:</p>` + mine.map(q =>
+    `<div class="person-row"><span style="padding-right:10px;font-size:14px">${esc(q.text)}</span><span class="muted" style="flex:none;font-size:12px">${q.pending ? '⏳ pendiente' : '✅ aprobada'}</span></div>`).join('') : '';
+}
+function openPropose() { $('#propQ').value = ''; renderMyProps(); $('#dlgPropose').showModal(); }
+$('#btnPropose').addEventListener('click', async () => {
+  const text = $('#propQ').value.trim();
+  if (text.length < 10) { toast('Escribe una pregunta algo más larga'); return; }
+  const all = [...BANK, ...Object.values(state.questions).map(q => q.text)].map(normName);
+  if (all.includes(normName(text))) { toast('Esa pregunta ya existe'); return; }
+  try {
+    await store.put('questions', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now(), ...(isMaster() ? {} : { pending: true }) });
+    toast(isMaster() ? 'Pregunta añadida' : '¡Enviada! El máster la revisará'); $('#propQ').value = ''; renderMyProps();
+  } catch (e) { console.error(e); toast('No se pudo enviar'); }
+});
 
 function updateBadge() {
   const b = $('#qBadge'); const t = today(); const day = state.days[t] || (gameOf(t) ? {} : null);
@@ -917,19 +1258,23 @@ function updateBadge() {
   b.hidden = !left; b.textContent = left;
 }
 
+function updateEvBadge() {
+  const b = $('#eBadge'); if (!store) { b.hidden = true; return; }
+  const n = myCards().length + (amJoker() && phase() === 'abierta' && !state.jokerActs[`${today()}_${store.voter}`] ? 1 : 0);
+  b.hidden = !n; b.textContent = n;
+}
 function render() {
   if (!store) return;
-  const keepQ = $('#newQ') ? $('#newQ').value : '';
-  if (view === 'motiboak') $('#view-motiboak').innerHTML = renderMotivos();
-  else if (view === 'galderak') {
-    const openD = [...document.querySelectorAll('#view-galderak details[open] summary')].map(x => x.textContent);
-    $('#view-galderak').innerHTML = renderPreguntas(); if ($('#newQ')) $('#newQ').value = keepQ;
-    document.querySelectorAll('#view-galderak details summary').forEach(x => { if (openD.includes(x.textContent)) x.parentElement.open = true; });
-  }
+  if (view === 'hoy') $('#view-hoy').innerHTML = renderHoy();
+  else if (view === 'listas') $('#view-listas').innerHTML = renderListas();
+  else if (view === 'eventos') $('#view-eventos').innerHTML = renderEventos();
   else renderChat();
-  updateBadge(); updateChatBadge();
+  updateBadge(); updateChatBadge(); updateEvBadge();
   if ($('#dlgHist').open && openHist) showHist(openHist);
-  if ($('#dlgSettings').open) { renderPeopleList(); renderMemberList(); }
+  if ($('#dlgSettings').open) { renderPeopleList(); renderMemberList(); renderEvPanel(); renderQBank(); }
+  if ($('#dlgPropose').open) renderMyProps();
+  if (!ls.get('lb_tour') && !document.querySelector('dialog[open]')) openTour();
+  else if (!snipe()) autoHelp();
 }
 
 /* ======================= chat ======================= */
@@ -1225,7 +1570,7 @@ const immuneNow = pid => isImmune(cardEffects(), pid, Date.now());
 function judgeNowForMe() { const now = Date.now(); return cardEffects().judge.find(j => j.uids.includes(store.voter) && now >= j.from && now < j.to); }
 const say = text => store.put('messages', uid(), { text: '@todos ' + text, by: 'BLACK LIST', byUid: store.voter, at: Date.now() }).catch(() => {});
 const myCards = () => Object.entries(state.cards).filter(([, c]) => !c.used && Date.now() < (c.expiresAt || 0) && (c.toUids || []).includes(store.voter));
-function cardBanner() {
+function cardBanner(onlyMine) {
   const now = Date.now();
   const mine = myCards();
   let html = mine.map(([id, c]) => { const C = CARDS[c.type] || { e: '🎲', n: c.type, d: () => '' };
@@ -1234,7 +1579,8 @@ function cardBanner() {
       <h3 style="color:var(--horia)">🎲 Carta del destino · ¡para ti!</h3>
       <p style="margin:0 0 4px;font-size:20px;font-weight:900">${C.e} ${esc(C.n)}</p>
       <p class="muted" style="margin:0 0 10px">${esc(C.d(c))} Caduca en ${h} h.</p>
-      <button class="btn pri" style="width:100%" data-usecard="${esc(id)}">Usar carta</button></div>`; }).join('');
+      <div class="row"><button class="btn sm" style="flex:0 0 auto" data-help="cartas">Cómo funciona</button><button class="btn pri" data-usecard="${esc(id)}">Usar carta</button></div></div>`; }).join('');
+  if (onlyMine) return html;
   // última carta del grupo (de otro), si es reciente
   const recent = Object.values(state.cards).filter(c => !(c.toUids || []).includes(store.voter) && now - (c.usedAt || c.at) < DAY
     && !(c.used && SECRET_CARDS.includes(c.type))).sort((a, b) => (b.usedAt || b.at) - (a.usedAt || a.at))[0];
@@ -1269,16 +1615,92 @@ async function useCard(id) {
     toast(blocked ? `🛡️ ¡${pname(target)} es inmune!` : '¡Carta usada!');
   } catch (e) { console.error(e); toast('No se pudo usar la carta'); }
 }
+function pickOption(title, items) { return pickPerson(title, items); }
 function pickPerson(title, people) {
   return new Promise(res => {
     const d = $('#dlgPick');
     $('#pickTitle').textContent = title;
     $('#pickList').innerHTML = people.map(p => `<button class="btn" style="width:100%;margin:0 0 8px;text-align:left" data-pick="${esc(p.id)}">${esc(p.name)}</button>`).join('') || '<p class="muted">No hay a quién elegir.</p>';
-    const done = v => { d.onclose = null; if (d.open) d.close(); res(v); };
+    // resolver cuando el diálogo esté cerrado del todo (si no, un segundo pickPerson seguido recibe el 'close' del primero)
+    const done = v => { d.onclose = () => { d.onclose = null; res(v); }; if (d.open) d.close(); else d.onclose(); };
     $('#pickList').onclick = e => { const b = e.target.closest('[data-pick]'); if (b) done(b.dataset.pick); };
     d.onclose = () => res(null);
     d.showModal();
   });
+}
+
+/* ======================= 🃏 Joker: panel, poderes y acusaciones ======================= */
+function jokerPanel() {
+  const j = currentJoker(); if (!j || !store) return '';
+  const t = today(), mine = amJoker(), caught = jokerCaught(j);
+  let html = '';
+  if (mine) {
+    const acted = state.jokerActs[`${t}_${store.voter}`];
+    const open = phase() === 'abierta', g = gameOf(t);
+    html += `<div class="evcard" style="border-color:#8b5cf6;background:linear-gradient(135deg,#221a33,#1b1d21)">
+      <div class="evt"><span style="color:#c4b5fd">🃏 Eres el Joker</span><span class="tag" style="color:#c4b5fd">SECRETO</span></div>
+      <p class="muted" style="margin:4px 0 10px">Nadie lo sabe. Una vez al día puedes trucar los resultados. Si te acusan y aciertan, pierdes el poder y subes +2 en Motivos.</p>` +
+      (acted ? `<p class="ok">✓ Hoy ya has actuado: ${esc(jokerActText(acted))}</p>`
+       : !open ? `<p class="muted">Tus poderes funcionan mientras la votación o el minijuego están abiertos (de ${OPEN_H}:00 a ${CLOSE_H}:00).</p>`
+       : g ? `<div class="row"><button class="btn" data-joker="cambiar">🔀 Cambiar puntuaciones</button><button class="btn" data-joker="ruido">🎚️ Ruido ±20 %</button></div>`
+           : `<div class="row"><button class="btn" data-joker="mover">↪️ Mover un voto</button><button class="btn" data-joker="fantasma">👻 Voto fantasma</button></div>`) + `</div>`;
+  }
+  const myAcc = Object.values(state.accusations).find(a => a.jokerId === j.id && a.uid === store.voter);
+  html += `<div class="evcard"><div class="evt"><span>🃏 Joker secreto</span><span class="tag" style="color:${caught ? 'var(--mut)' : '#c4b5fd'}">${caught ? 'CAZADO' : 'ACTIVO'}</span></div>` + (caught
+    ? `<p style="margin:6px 0 0">Desenmascarado: <b>${esc(j.name)}</b> (lo cazó ${esc(caught.name || '¿?')}). Ya no puede trucar nada.</p>`
+    : `<p class="muted" style="margin:4px 0 10px">Alguien está trucando votos y minijuegos. Si aciertas quién es, sube +2. Si fallas, +1 para ti. Una acusación por Joker.</p>
+      <div class="row"><button class="btn sm" style="flex:0 0 auto" data-help="joker">Cómo funciona</button>` +
+      (mine ? '<span class="muted" style="align-self:center;font-size:13px">(Tú no puedes acusar)</span>'
+       : myAcc ? `<span class="muted" style="align-self:center;font-size:13px">Acusaste a ${esc(pname(myAcc.accusedPid))}… y no era.</span>`
+       : `<button class="btn sm pri" data-accuse="${esc(j.id)}">🫵 Acusar a alguien</button>`) + `</div>`) + `</div>`;
+  return html;
+}
+function jokerActText(a) {
+  return a.type === 'mover' ? `moviste un voto de ${pname(a.fromPid)} a ${pname(a.toPid)}` : a.type === 'fantasma' ? `voto fantasma para ${pname(a.toPid)}`
+    : a.type === 'cambiar' ? `cambiaste las puntuaciones de ${pname(a.aPid)} y ${pname(a.bPid)}` : `${a.pct > 0 ? '+' : ''}${a.pct} % a ${pname(a.pid)}`;
+}
+async function jokerAct(type) {
+  const j = amJoker(); if (!j) return;
+  const t = today(), id = `${t}_${store.voter}`;
+  if (state.jokerActs[id]) { toast('Hoy ya has actuado'); return; }
+  if (phase() !== 'abierta') { toast('Ahora mismo no se puede'); return; }
+  const people = activePeople();
+  let data = null;
+  if (type === 'mover') {
+    const from = await pickPerson('↪️ ¿A quién le quitas un voto? (si no tiene, no pierde nada)', people);
+    if (!from) return;
+    const to = await pickPerson('↪️ ¿Para quién es ese voto?', people.filter(p => p.id !== from)); if (!to) return;
+    data = { fromPid: from, toPid: to };
+  } else if (type === 'fantasma') {
+    const to = await pickPerson('👻 ¿A quién le das un voto fantasma?', people); if (!to) return;
+    data = { toPid: to };
+  } else if (type === 'cambiar') {
+    const a = await pickPerson('🔀 Primer jugador', people); if (!a) return;
+    const b = await pickPerson('🔀 ¿Con quién cambias su puntuación?', people.filter(p => p.id !== a)); if (!b) return;
+    data = { aPid: a, bPid: b };
+  } else if (type === 'ruido') {
+    const pid = await pickPerson('🎚️ ¿A quién le metes ruido?', people); if (!pid) return;
+    const dir = await pickOption('🎚️ ¿Hacia dónde?', [{ id: 'up', name: '⬆️ +20 % (sube su puntuación)' }, { id: 'down', name: '⬇️ −20 % (baja su puntuación)' }]); if (!dir) return;
+    data = { pid, pct: dir === 'up' ? 20 : -20 };
+  }
+  if (!data) return;
+  const act = { date: t, uid: store.voter, jokerId: j.id, type, ...data, at: Date.now() };
+  if (!await askConfirm(`🃏 ¿Seguro? Hoy: ${jokerActText(act)}. Solo una vez al día.`)) return;
+  try { await store.put('jokerActs', id, act); toast('🃏 Hecho. Nadie sabrá que has sido tú…'); }
+  catch (e) { console.error(e); toast('No se pudo'); }
+}
+async function accuse(jid) {
+  const j = state.jokers[jid]; if (!j) return;
+  if (Object.values(state.accusations).some(a => a.jokerId === jid && a.uid === store.voter)) { toast('Ya has acusado a alguien'); return; }
+  const me1 = personOfName(me.name);
+  const pid = await pickPerson('🫵 ¿Quién crees que es el Joker?', activePeople().filter(p => p.id !== me1)); if (!pid) return;
+  if (!await askConfirm(`🫵 ¿Acusar a ${pname(pid)}? Si aciertas, se come +2. Si fallas, +1 para ti. Solo una vez.`)) return;
+  const hit = pid === personOfName(j.name);
+  try {
+    await store.put('accusations', `${jid}_${store.voter}`, { jokerId: jid, uid: store.voter, name: me.name || '', accusedPid: pid, at: Date.now() });
+    if (hit) { toast('🎯 ¡Has cazado al Joker!'); say(`🃏 ¡${me.name} ha desenmascarado al Joker: era @${pname(pid)}! Se come +2 y pierde sus poderes.`); }
+    else { toast('❌ No era… +1 para ti'); say(`🃏 ${me.name} acusó a @${pname(pid)} de ser el Joker… ¡y falló! +1 para ${me.name}.`); }
+  } catch (e) { console.error(e); toast('No se pudo acusar'); }
 }
 
 /* ======================= estadísticas ======================= */
@@ -1329,7 +1751,7 @@ function renderStats() {
     podium('Más mazazos dados', Object.entries(given).map(([name, v]) => ({ name, v })), r => `${r.v} 🔨`) +
     `<div class="card"><h3>Cartas del destino</h3>${cards || '<p class="muted">Todavía no ha salido ninguna.</p>'}</div>`;
 }
-$('#btnStats').addEventListener('click', () => { if (!store) return; $('#statsBody').innerHTML = renderStats(); $('#dlgStats').showModal(); });
+$('#btnStats').addEventListener('click', () => { if (!store) return; $('#statsBody').innerHTML = renderStats() + pastDays(); $('#dlgStats').showModal(); });
 
 /* ======================= historial ======================= */
 let openHist = null;
@@ -1418,10 +1840,10 @@ $('#btnDown').addEventListener('click', () => addEvent(-1));
 $('#dlgNew').addEventListener('close', stopRec);
 
 /* ======================= eventos de las vistas ======================= */
-document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+document.querySelectorAll('#nav [data-view]').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.view !== view) setView(b.dataset.view, VIEWS.indexOf(b.dataset.view) > VIEWS.indexOf(view) ? 'left' : 'right');
 }));
-// Deslizar con el dedo entre Motivos, Preguntas y Chat
+// Deslizar con el dedo entre pestañas
 {
   let sx = null, sy = 0, st = 0;
   document.addEventListener('touchstart', e => {
@@ -1441,14 +1863,26 @@ document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () =>
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome' && d.id !== 'dlgGame') d.close(); }));
-$('#view-motiboak').addEventListener('click', e => {
-  const ab = e.target.closest('[data-approve]'); if (ab) { approveEvent(ab.dataset.approve); return; }
-  const ub = e.target.closest('[data-usecard]'); if (ub) { useCard(ub.dataset.usecard); return; }
-  const gb = e.target.closest('[data-gavel]'); if (gb) { toggleGavel(gb.dataset.gavel); return; }
-  const rb = e.target.closest('[data-react]'); if (rb) { toggleReact(rb.dataset.ev, rb.dataset.react); return; }
-  const c = e.target.closest('[data-person]'); if (c) showHist(c.dataset.person);
+document.querySelector('main').addEventListener('click', async e => {
+  const t = e.target.closest('[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
+  if (!t) return; const d = t.dataset;
+  if (d.help) { openHelp(d.help); return; }
+  if (d.joker) { jokerAct(d.joker); return; }
+  if (d.accuse) { accuse(d.accuse); return; }
+  if (d.usecard) { useCard(d.usecard); return; }
+  if (d.play) { playGame(d.play); return; }
+  if (d.approve) { approveEvent(d.approve); return; }
+  if (d.gavel) { toggleGavel(d.gavel); return; }
+  if (d.react) { toggleReact(d.ev, d.react); return; }
+  if (d.hist) { showHist(d.hist); return; }
+  if (d.seg) { listSeg = d.seg; ls.set('lb_seg', listSeg); $('#fab').hidden = listSeg !== 'mot'; render(); return; }
+  if ('more' in d) { showAllB = true; render(); return; }
+  if ('propose' in d) { openPropose(); return; }
+  if ('gopending' in d) { $('#btnSettings').click(); $('#qBankSec').open = true; $('#qBankSec').scrollIntoView(); return; }
+  if (d.goview) { setView(d.goview, VIEWS.indexOf(d.goview) > VIEWS.indexOf(view) ? 'left' : 'right'); return; }
+  if (d.person) { openRow = openRow === d.person ? null : d.person; render(); }
 });
-$('#view-galderak').addEventListener('change', async e => {
+$('#view-hoy').addEventListener('change', async e => {
   const q = e.target.dataset.vote; if (q === undefined) return;
   if (phase() !== 'abierta') { toast('La votación está cerrada'); render(); return; }
   const t = today(), id = `${t}_${q}_${store.voter}`;
@@ -1458,20 +1892,124 @@ $('#view-galderak').addEventListener('change', async e => {
     store.saveMember().catch(() => {});
   } catch (err) { toast('No se pudo votar'); console.error(err); }
 });
-$('#view-galderak').addEventListener('click', async e => {
-  const pb = e.target.closest('[data-play]'); if (pb) { playGame(pb.dataset.play); return; }
-  if (e.target.dataset.delq && isMaster()) {
-    if (await askConfirm('¿Borrar esta pregunta del banco?')) { await store.del('questions', e.target.dataset.delq); toast('Pregunta borrada'); }
-    return;
-  }
-  if (e.target.id !== 'btnAddQ' || !isMaster()) return;
-  const text = $('#newQ').value.trim();
-  if (text.length < 10) { toast('Escribe una pregunta algo más larga'); return; }
-  await store.put('questions', uid(), { text, by: me.name || '', at: Date.now() });
-  $('#newQ').value = ''; toast('Pregunta añadida');
-});
 
 /* ======================= ajustes ======================= */
+const EVK = [
+  ['joker', '🃏 Joker secreto', 'Cada 3–8 días'],
+  ['cartas', '🎲 Cartas del destino', 'Cada 2–3 días'],
+  ['juegos', '🎮 Día de minijuego', 'Cada 3–4 días'],
+  ['invertido', '🔄 Día invertido', '~1 de cada 6 días (secreto)'],
+];
+function renderEvPanel() {
+  if (!isMaster()) return;
+  const t = today(), j = currentJoker(), closed = phase() === 'cerrada';
+  const row = (k, name, freq, status, btn) => `<div class="evrow"><div style="flex:1;min-width:0"><div style="font-weight:800">${name}</div>
+    <div class="muted" style="font-size:12px">${status ? `<span style="color:var(--berdea)">● ${status}</span> · ` : ''}${freq}</div></div>${btn}
+    ${k ? `<label class="sw"><input type="checkbox" class="switch" data-evauto="${k}" ${autoOn(k, '9999-12-31') ? 'checked' : ''} aria-label="${name}: al azar">Al azar</label>` : ''}</div>`;
+  const b = (k, label, cls, dis) => `<button class="btn sm" data-ev${cls}="${k}" ${dis ? 'disabled' : ''} style="flex:none;${cls === 'end' ? 'color:var(--danger);border:1px solid var(--danger);background:none' : ''}">${label}</button>`;
+  const cardsOpen = Object.values(state.cards).filter(c => !c.used && Date.now() < (c.expiresAt || 0)).length;
+  $('#evPanel').innerHTML =
+    row('joker', EVK[0][1], EVK[0][2], j && !jokerCaught(j) ? 'En marcha' : '', j && !jokerCaught(j) ? b('joker', 'Terminar', 'end') : b('joker', 'Lanzar', 'go')) +
+    row('cartas', EVK[1][1], EVK[1][2], cardsOpen ? `${cardsOpen} sin usar` : '', b('cartas', 'Lanzar', 'go')) +
+    row('juegos', EVK[2][1], EVK[2][2], gameOf(t) ? 'Hoy: ' + GAMES[gameOf(t)].n : '', gameOf(t) ? b('juegos', 'Quitar hoy', 'end', closed) : b('juegos', 'Lanzar hoy', 'go', closed)) +
+    row('invertido', EVK[3][1], EVK[3][2], isInverted(t) ? 'Hoy es invertido' : '', isInverted(t) ? b('invertido', 'Quitar hoy', 'end', closed) : b('invertido', 'Hoy', 'go', closed || !!gameOf(t))) +
+    row('', '🐺 Lobo y pueblo', 'Próximamente', '', '') +
+    `<p class="muted" style="font-size:12px;margin:8px 0 0">Los cambios de «Al azar» en minijuegos y día invertido cuentan desde mañana, para no cambiar el día de hoy.</p>`;
+}
+function randomVoterGroup(excludeName) {
+  const cut = Date.now() - ACTIVE_MS, by = {};
+  for (const [id, m] of Object.entries(state.members)) { if ((m.at || 0) < cut || !m.name) continue;
+    const k = normName(m.name); (by[k] = by[k] || { name: m.name.trim(), uids: [] }).uids.push(id); }
+  let c = Object.values(by); const f = c.filter(x => normName(x.name) !== normName(excludeName || '')); if (f.length) c = f;
+  return c.length ? c[Math.floor(Math.random() * c.length)] : null;
+}
+async function evGo(k) {
+  const t = today(), now = Date.now();
+  if (k === 'joker') {
+    if (!await askConfirm('¿Lanzar un Joker ahora? Se elige a alguien al azar entre los activos y nadie sabrá quién es (tú tampoco).')) return;
+    const prev = currentJoker(); const who = randomVoterGroup(prev && prev.name);
+    if (!who) { toast('No hay nadie activo'); return; }
+    if (prev) await store.patch('jokers', prev.id, { endedAt: now });
+    await store.put('jokers', uid(), { name: who.name, uids: who.uids, from: now, until: now + (3 + Math.floor(Math.random() * 6)) * DAY, notify: true });
+    say('🃏 Hay un nuevo Joker entre vosotros… Puede trucar votos y minijuegos. ¿Quién será? Si lo cazáis, sube +2.');
+    toast('🃏 Joker lanzado');
+  } else if (k === 'cartas') {
+    if (!await askConfirm('¿Repartir ahora una carta del destino a alguien al azar?')) return;
+    const who = randomVoterGroup(); if (!who) { toast('No hay nadie activo'); return; }
+    const types = Object.keys(CARDS), type = types[Math.floor(Math.random() * types.length)], people = activePeople();
+    const card = { type, toName: who.name, toUids: who.uids, at: now, expiresAt: now + DAY, used: false, notify: true };
+    if (type === 'limpieza') card.amount = 1 + Math.floor(Math.random() * 2);
+    if (type === 'inmunidad') card.days = 2 + Math.floor(Math.random() * 2);
+    if (type === 'caos' && people.length) card.caosPersonId = people[Math.floor(Math.random() * people.length)].id;
+    await store.put('cards', uid(), card);
+    say('🎲 Alguien ha recibido una carta del destino… Tiene 24 h para usarla. ¿Quién será?');
+    toast('🎲 Carta repartida');
+  } else if (k === 'juegos') {
+    const votes = validVotes().some(v => v.date === t);
+    if (!await askConfirm(votes ? 'Hoy ya hay votos: si lanzas un minijuego, los votos de hoy dejan de contar. ¿Seguir?' : '¿Cambiar las preguntas de hoy por un minijuego al azar?')) return;
+    const g = GAME_IDS[Math.floor(Math.random() * GAME_IDS.length)];
+    await store.setSettings({ evDay: { ...(state.settings.evDay || {}), [t]: 'game:' + g } });
+    say(`🎮 ¡Sorpresa! Hoy toca minijuego: ${GAMES[g].e} ${GAMES[g].n}. Un solo intento.`);
+  } else if (k === 'invertido') {
+    if (!await askConfirm('¿Hacer que hoy sea día invertido? Es secreto: nadie lo sabrá hasta los resultados.')) return;
+    await store.setSettings({ evDay: { ...(state.settings.evDay || {}), [t]: 'inv' } });
+    toast('🔄 Hoy es invertido (secreto)');
+  }
+  renderEvPanel(); render();
+}
+async function evEnd(k) {
+  const t = today();
+  if (k === 'joker') {
+    const j = currentJoker(); if (!j) return;
+    if (!await askConfirm('¿Terminar el Joker actual? Nadie sabrá quién era.')) return;
+    await store.patch('jokers', j.id, { endedAt: Date.now() });
+    say('🃏 El Joker se ha retirado… y nadie sabrá nunca quién era.');
+  } else if (k === 'juegos' || k === 'invertido') {
+    if (!await askConfirm(k === 'juegos' ? '¿Quitar el minijuego de hoy y poner preguntas normales?' : '¿Quitar el día invertido de hoy?')) return;
+    await store.setSettings({ evDay: { ...(state.settings.evDay || {}), [t]: 'normal' } });
+    const d = state.days[t];
+    if (k === 'juegos' && (!d || !(d.qs || []).length)) await store.put('days', t, { qs: pickQuestions(t, me.group || 'demo') });
+    if (k === 'juegos') say('🎮 Cambio de planes: hoy no hay minijuego, hay preguntas.');
+  }
+  renderEvPanel(); render();
+}
+$('#evPanel').addEventListener('click', e => {
+  const g = e.target.closest('[data-evgo]'); if (g) { evGo(g.dataset.evgo); return; }
+  const n = e.target.closest('[data-evend]'); if (n) evEnd(n.dataset.evend);
+});
+$('#evPanel').addEventListener('change', async e => {
+  const k = e.target.dataset.evauto; if (!k || !isMaster()) return;
+  const from = (k === 'juegos' || k === 'invertido') ? addDays(today(), 1) : today();
+  const log = state.settings.evLog || {};
+  await store.setSettings({ evLog: { ...log, [k]: [...(log[k] || []), [from, e.target.checked]] } });
+  toast(e.target.checked ? 'Al azar: activado' : 'Al azar: desactivado');
+});
+function renderQBank() {
+  if (!isMaster()) return;
+  const all = Object.entries(state.questions).sort((a, b) => b[1].at - a[1].at);
+  const pend = all.filter(([, q]) => q.pending), ok = all.filter(([, q]) => !q.pending);
+  $('#qPendCount').innerHTML = pend.length ? `<span class="chip" style="background:var(--horia);color:#2b2100">${pend.length} por aprobar</span>` : '';
+  $('#qBank').innerHTML = (pend.length ? `<label style="margin-top:0">Propuestas del grupo</label>` + pend.map(([id, q]) =>
+      `<div class="person-row" style="align-items:flex-start;gap:8px"><span style="flex:1"><span style="font-size:14px">${esc(q.text)}</span><br><span class="muted" style="font-size:12px">de ${esc(q.by || '¿?')}</span></span>
+       <span style="flex:none;display:flex;gap:6px"><button class="btn sm down" data-qok="${esc(id)}">Aprobar</button><button class="btn sm up" data-qno="${esc(id)}">✕</button></span></div>`).join('') : '') +
+    `<label ${pend.length ? '' : 'style="margin-top:0"'}>Añadir pregunta</label>
+    <textarea id="newQ" placeholder="Describe la situación y termina con «¿Quién?»" maxlength="300"></textarea>
+    <button class="btn pri" id="btnAddQ" style="width:100%;margin-top:10px">Añadir al banco</button>
+    <p class="muted" style="margin-top:8px">${BANK.length + ok.length} preguntas en el banco (${ok.length} añadidas por el grupo). Las nuevas pueden salir a partir de mañana.</p>
+    ${ok.map(([id, q]) => `<div class="person-row"><span style="padding-right:10px;font-size:14px">${esc(q.text)}${q.by ? ` <span class="muted">· ${esc(q.by)}</span>` : ''}</span><button class="linkbtn" data-delq="${esc(id)}">Borrar</button></div>`).join('')}`;
+}
+$('#qBank').addEventListener('click', async e => {
+  if (!isMaster()) return;
+  const okb = e.target.closest('[data-qok]'); if (okb) { await store.patch('questions', okb.dataset.qok, { pending: false, approvedAt: Date.now() }); toast('✅ Aprobada'); renderQBank(); return; }
+  const nob = e.target.closest('[data-qno]'); if (nob) { if (await askConfirm('¿Rechazar esta propuesta?')) { await store.del('questions', nob.dataset.qno); renderQBank(); } return; }
+  if (e.target.dataset.delq) { if (await askConfirm('¿Borrar esta pregunta del banco?')) { await store.del('questions', e.target.dataset.delq); toast('Pregunta borrada'); renderQBank(); } return; }
+  if (e.target.id !== 'btnAddQ') return;
+  const text = $('#newQ').value.trim();
+  if (text.length < 10) { toast('Escribe una pregunta algo más larga'); return; }
+  await store.put('questions', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now() });
+  toast('Pregunta añadida'); renderQBank();
+});
+
 function renderMemberList() {
   $('#memberList').innerHTML = Object.entries(state.members).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || '', 'es')).map(([id, m]) =>
     `<div class="person-row"><span>${esc(m.name || '¿?')}${id === store.voter ? ' <span class="muted">(tú)</span>' : ''}</span>${id === store.voter ? '' : `<button class="linkbtn" data-rmm="${esc(id)}">Quitar</button>`}</div>`).join('');
@@ -1496,7 +2034,7 @@ $('#btnSettings').addEventListener('click', () => {
   $('#demoMember').checked = !!ls.get('lb_demo_member');
   $('#setLang').value = ls.get('lb_lang', 'es-ES');
   setupNotifUI();
-  renderPeopleList(); renderMemberList();
+  renderPeopleList(); renderMemberList(); renderEvPanel(); renderQBank();
   $('#dlgSettings').showModal();
 });
 $('#btnAddPerson').addEventListener('click', async () => {
@@ -1592,7 +2130,7 @@ async function start() {
       delete me.intent; me.group = ''; ls.set('lb_me', me); store = null;
       welcome(); toast(msg); return;
     }
-    $('#view-motiboak').innerHTML = `<div class="card"><p>No se pudo conectar con el servidor.</p><p class="muted">${esc(e.message || e)}</p></div>`;
+    $('#view-hoy').innerHTML = `<div class="card"><p>No se pudo conectar con el servidor.</p><p class="muted">${esc(e.message || e)}</p></div>`;
     return;
   }
   await store.ensureDay(today()).catch(console.error);

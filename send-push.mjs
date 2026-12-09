@@ -28,7 +28,7 @@ const TIMED = { morning: { at: H(10), until: H(12) }, reminder: { at: H(19) + 30
 const EARLY = 25 * 60;
 const FORCE = process.env.FORCE === '1' || process.env.FORCE === 'true';
 const mode = (process.env.MODE || '').trim();
-if (!['morning', 'reminder', 'results', 'chat', 'card', 'auto'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
+if (!['morning', 'reminder', 'results', 'chat', 'card', 'joker', 'auto'].includes(mode)) { console.error(`MODE no válido: "${mode}"`); process.exit(1); }
 let now = madrid();
 // 'auto' (lo usa cron-job.org cada 15 min): hace todo lo que toque según la hora de Madrid
 const modes = new Set(mode === 'auto' ? [] : [mode]);
@@ -78,7 +78,7 @@ const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
 const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana' };
 function hash(s) { let h = 2166136261 >>> 0; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
 const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-function gameOf(g, day) {
+function baseGame(g, day) {
   if (day < EPOCH) return null;
   let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1;
   while (d <= day) {
@@ -88,7 +88,16 @@ function gameOf(g, day) {
   }
   return null;
 }
-const isInverted = (g, day) => day >= EPOCH && !gameOf(g, day) && hash(g + '|inv|' + day) % 6 === 0;
+// Ajustes del máster (igual que en la app): evLog[k] = [[desde, on]] e evDay[fecha] = 'normal' | 'inv' | 'game:<id>'
+const GS = {};   // ajustes de cada grupo (se cargan abajo)
+const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true };
+function autoOn(S, k, d) { let on = EV_DEF[k]; for (const [f, v] of ((S || {}).evLog || {})[k] || []) if (f <= d) on = v; return on; }
+function gameOf(g, day) {
+  const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o.startsWith('game:') ? o.slice(5) : null;
+  return autoOn(GS[g], 'juegos', day) ? baseGame(g, day) : null;
+}
+const isInverted = (g, day) => { const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o === 'inv';
+  return day >= EPOCH && !gameOf(g, day) && autoOn(GS[g], 'invertido', day) && hash(g + '|inv|' + day) % 6 === 0; };
 // Cuánto ha hecho cada usuario hoy: votos (0-3) o, en día de minijuego, 3 si ya ha jugado
 async function doneByVoter(group) {
   if (!gameOf(group, date)) return votesByVoter(group);
@@ -106,6 +115,7 @@ async function votesByVoter(group) {
 
 const subs = (await db.collection('pushSubs').get()).docs.map(d => ({ ref: d.ref, uid: d.id, ...d.data() }));
 const groups = [...new Set(subs.map(s => s.group).filter(Boolean))];
+for (const d of (await db.collection('groups').get()).docs) GS[d.id] = d.data() || {};
 
 let ok = 0, skipped = 0, removed = 0, failed = 0;
 async function send(s, payload, ttl) {
@@ -127,7 +137,7 @@ if (modes.has('morning')) {
         body: gameOf(s.group, date) ? `🎮 ¡Hoy toca minijuego: ${GAME_NAMES[gameOf(s.group, date)]}! Un solo intento.`
           : left === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
           : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar hoy.`,
-        url: './#galderak' }, 60 * 60 * 8);
+        url: './#hoy' }, 60 * 60 * 8);
     }));
   } else console.log('El aviso de la mañana ya se envió hoy.');
 }
@@ -141,7 +151,7 @@ if (modes.has('reminder')) {
       return send(s, { title: 'BLACK LIST · última media hora',
         body: gameOf(s.group, date) ? 'Te falta jugar el minijuego de hoy. Los resultados salen a las 20:00.'
           : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Los resultados salen a las 20:00.`,
-        url: './#galderak' }, 300);
+        url: './#hoy' }, 300);
     }));
   } else console.log('El recordatorio ya se envió hoy.');
 }
@@ -166,7 +176,7 @@ if (modes.has('results')) {
       : inv ? '🔄 ¡Sorpresa: día invertido! Los menos votados se llevan los puntos. Mira los resultados.'
       : all && now.secs < H(20) ? '¡Ya han votado todos! Ya están los resultados de hoy.' : 'Ya están los resultados de hoy.';
     await Promise.all(subs.filter(s => s.group === g).map(s =>
-      send(s, { title: 'BLACK LIST · resultados', body, url: './#galderak' }, 60 * 60 * 4)));
+      send(s, { title: 'BLACK LIST · resultados', body, url: './#hoy' }, 60 * 60 * 4)));
   }
 }
 
@@ -221,6 +231,7 @@ async function maybeIssueCard(g, force) {
   const nowMs = Date.now();
   if (!force) {
     if (now.secs < H(10) || now.secs >= H(20)) return;
+    if (!autoOn(gd, 'cartas', date)) return;
     if (!gd.nextCardAt) { await gref.set({ nextCardAt: nowMs + rnd(6) * 3600e3 }, { merge: true }); return; }  // primera: en las próximas horas
     if (nowMs < gd.nextCardAt) return;
   }
@@ -245,9 +256,58 @@ async function maybeIssueCard(g, force) {
   await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
     send(s, { title: '🎲 ¡Carta del destino!', body: `Te ha tocado: ${CARD_TYPES[type]}. Tienes 24 h para usarla.`, url: './' }, 864e2)));
 }
-if (modes.has('results') || modes.has('card')) {
+// ---------- 🃏 Joker secreto: cambia al azar cada 3-8 días ----------
+async function maybeRotateJoker(g, force) {
+  const gref = db.doc(`groups/${g}`); const gd = (await gref.get()).data() || {};
+  const nowMs = Date.now();
+  if (!force) {
+    if (now.secs < H(10) || now.secs >= H(20)) return;
+    if (!autoOn(gd, 'joker', date)) return;
+    if (!gd.nextJokerAt || gd.nextJokerAt < nowMs - 2 * 864e5) { await gref.set({ nextJokerAt: nowMs + rnd(5) * 3600e3 }, { merge: true }); return; }
+    if (nowMs < gd.nextJokerAt) return;
+  }
+  const cut = nowMs - 3 * 864e5, by = {};
+  (await db.collection(`groups/${g}/members`).get()).docs.forEach(d => {
+    const v = d.data(); if ((v.at || 0) < cut || !v.name) return;
+    const k = v.name.trim().toLowerCase(); (by[k] = by[k] || { name: v.name.trim(), uids: [] }).uids.push(d.id);
+  });
+  const jcol = db.collection(`groups/${g}/jokers`);
+  const open = (await jcol.get()).docs.filter(d => !d.data().endedAt);
+  const prev = open.map(d => d.data().name.trim().toLowerCase());
+  let cands = Object.values(by); if (cands.length < 2) return;   // con 1 no tiene gracia
+  const fresh = cands.filter(c => !prev.includes(c.name.toLowerCase())); if (fresh.length) cands = fresh;
+  const who = cands[rnd(cands.length)];
+  await Promise.all(open.map(d => d.ref.update({ endedAt: nowMs })));
+  const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 3 + rnd(6));
+  const next = madridToUTC(d.toISOString().slice(0, 10), 10 + rnd(10), rnd(60));
+  await jcol.add({ name: who.name, uids: who.uids, from: nowMs, until: next });
+  await gref.set({ nextJokerAt: next }, { merge: true });
+  await db.collection(`groups/${g}/messages`).add({ text: '@todos 🃏 Hay un nuevo Joker entre vosotros… Puede manipular votos y minijuegos. ¿Quién será? Si lo cazáis, se come +2.', by: 'BLACK LIST', byUid: 'sistema', at: nowMs + 1 });
+  console.log(`Grupo ${g}: nuevo Joker`);
+  await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
+    send(s, { title: '🃏 ¡Eres el nuevo Joker!', body: 'Nadie lo sabe. Una vez al día puedes manipular votos o minijuegos. Que no te pillen…', url: './' }, 864e2)));
+}
+// Avisos pendientes: Jokers y cartas que el máster ha lanzado desde la app (notify: true)
+async function notifyPending(g) {
+  for (const [coll, title, body] of [
+    ['jokers', '🃏 ¡Eres el nuevo Joker!', 'Nadie lo sabe. Una vez al día puedes trucar votos o minijuegos. Que no te pillen…'],
+    ['cards', '🎲 ¡Carta del destino!', 'Te ha tocado una carta. Tienes 24 h para usarla: mira la pestaña Eventos.']]) {
+    const snap = await db.collection(`groups/${g}/${coll}`).where('notify', '==', true).get();
+    for (const d of snap.docs) {
+      const v = d.data(), uids = v.uids || v.toUids || [];
+      await d.ref.update({ notify: false });
+      await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title, body, url: './#eventos' }, 864e2)));
+      console.log(`Grupo ${g}: aviso pendiente de ${coll}`);
+    }
+  }
+}
+if (modes.has('results') || modes.has('card') || modes.has('joker')) {
   const allGroups = (await db.collection('groups').get()).docs.map(d => d.id);
-  for (const g of allGroups) { try { await maybeIssueCard(g, modes.has('card')); } catch (e) { console.error('carta', g, e.message); } }
+  for (const g of allGroups) {
+    if (!modes.has('joker')) { try { await maybeIssueCard(g, modes.has('card')); } catch (e) { console.error('carta', g, e.message); } }
+    if (!modes.has('card')) { try { await maybeRotateJoker(g, modes.has('joker')); } catch (e) { console.error('joker', g, e.message); } }
+    try { await notifyPending(g); } catch (e) { console.error('avisos', g, e.message); }
+  }
 }
 
 console.log(`Enviadas: ${ok} · Ya habían votado: ${skipped} · Caducadas borradas: ${removed} · Fallos: ${failed}`);
