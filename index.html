@@ -457,14 +457,17 @@ const EPOCH = '2026-12-09';
 const GROUP = () => (SHARED ? (me.group || '') : 'demo');
 const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
+// Desde el 10/12/2026 entra «La mayoría»; antes se usa la lista vieja para no cambiar días pasados
+const GAME_IDS2 = [...GAME_IDS, 'mayoria'], GAMES2_FROM = '2026-12-10';
 const _gameCache = {};
 function baseGame(date) {
   const g = GROUP(); if (!date || date < EPOCH) return null;
   const key = g + '|' + date; if (key in _gameCache) return _gameCache[key];
   let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, res = null;
   while (d <= date) {
-    let idx = hash(g + '|game|' + d) % GAME_IDS.length; if (idx === prev) idx = (idx + 1) % GAME_IDS.length; prev = idx;
-    if (d === date) { res = GAME_IDS[idx]; break; }
+    const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS;
+    let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx;
+    if (d === date) { res = L[idx]; break; }
     k++; d = addDays(d, 3 + hash(g + '|gap|' + k) % 2);
   }
   return (_gameCache[key] = res);
@@ -529,7 +532,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, absent: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -611,7 +614,7 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
-    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'lobo', 'loboActs', 'loboChat']) {
+    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'absent', 'lobo', 'loboActs', 'loboChat']) {
       fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
         const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
       }, err => console.error(coll, err));
@@ -839,7 +842,8 @@ function rankAndAward(arr, better) {
 }
 function gameTally(date) {
   const G = GAMES[gameOf(date)]; const best = {};
-  for (const [, x] of scoreDocs(date)) {
+  if (G.minority) for (const [pid, n] of Object.entries(mayoriaLosses(date))) { if (n > 0) best[pid] = { id: pid, n, raw: null }; }   // quien no pierde ninguna ronda se libra
+  else for (const [, x] of scoreDocs(date)) {
     if (typeof x.score !== 'number') continue;
     const pid = personOfName(x.name || (state.members[x.uid] || {}).name); if (!pid) continue;
     const better = !best[pid] || (G.better === 'low' ? x.score < best[pid].n : x.score > best[pid].n);
@@ -849,7 +853,8 @@ function gameTally(date) {
     if (a.type === 'ruido' && best[a.pid]) { const b = best[a.pid]; b.n = Math.max(0, Math.round(b.n * (1 + (a.pct || 0) / 100))); if (b.raw != null) b.raw = null; }
     if (a.type === 'cambiar' && best[a.aPid] && best[a.bPid]) { const A = best[a.aPid], B = best[a.bPid]; [A.n, B.n] = [B.n, A.n]; [A.raw, B.raw] = [B.raw, A.raw]; }
   }
-  return rankAndAward(Object.values(best), G.better).map(x => ({ ...x, label: G.fmt(x.n, x.raw) }));
+  // Los puntos te acercan a la lista negra: se los llevan los 5 PEORES de los que han jugado
+  return rankAndAward(Object.values(best), G.better === 'low' ? 'high' : 'low').map(x => ({ ...x, label: G.fmt(x.n, x.raw) }));
 }
 function invertedTally(date) {
   const cm = canonMap(); const t = {}; let any = false;
@@ -866,12 +871,31 @@ function dayTally(date) {
   if (isInverted(date)) return invertedTally(date);
   return voteTally(date).map(x => ({ ...x, label: `${x.n} voto${x.n === 1 ? '' : 's'}` }));
 }
+/* ---------- Quien no vota / no juega: +3 en Preguntas ----------
+   La lista de ausentes se congela al cerrar el día (absent/{fecha}); la escribe el servidor al dar los resultados.
+   Así no cambia aunque luego alguien deje de entrar. */
+const ABSENT_FROM = '2026-12-10', ABSENT_PTS = 3;
+function absentLive(date) {
+  // en minijuego, dejarlo a medias cuenta como no jugado
+  const done = new Set((gameOf(date) ? voterGroups().filter(ids => ids.some(m => typeof (state.scores[`${date}_${m}`] || {}).score === 'number')) : votersDone(date)).map(ids => ids.join()));
+  return voterGroups().filter(ids => !done.has(ids.join())).map(ids => (state.members[ids[0]] || {}).name).filter(Boolean);
+}
+function absentees(date) {
+  if (!date || date < ABSENT_FROM) return [];
+  const doc = state.absent[date];
+  if (doc) return (doc.at || 0) >= resetAt('resetPreguntasAt') ? (doc.names || []) : [];
+  const t = today(), closed = date < t || (date === t && phase() === 'cerrada');
+  if (!closed) return [];
+  return absentLive(date);   // hasta que el servidor la congele, se calcula en vivo
+}
 function calcPreguntas() {
   const total = {}; const t = today();
   const closedToday = phase() === 'cerrada';
   const dates = [...new Set([...validVotes().map(v => v.date), ...Object.values(state.scores).map(x => x.date)])]
     .filter(d => d && (d < t || (closedToday && d === t)));
   for (const d of dates) for (const x of dayTally(d)) total[x.id] = (total[x.id] || 0) + x.pts;
+  for (let d = ABSENT_FROM; d < t || (closedToday && d === t); d = addDays(d, 1))
+    for (const n of absentees(d)) { const pid = personOfName(n); if (pid) total[pid] = (total[pid] || 0) + ABSENT_PTS; }
   for (const c of Object.values(state.cards)) if (c.type === 'comodin' && c.used && (c.usedAt || 0) >= resetAt('resetPreguntasAt')) {
     const pid = personOfName(c.toName); if (pid) total[pid] = (total[pid] || 0) + 3;
   }
@@ -1010,10 +1034,12 @@ function resultsCard(title, date) {
   const r = dayTally(date), g = gameOf(date), inv = isInverted(date);
   const head = g ? `🎮 ${GAMES[g].e} ${GAMES[g].n} · ${title}` : inv ? `🔄 ¡Día invertido! · ${title} <button class="qhelp" data-help="invertido" aria-label="Qué es el día invertido" style="margin-left:6px">?</button>` : title;
   const note = (inv ? '<p class="muted" style="margin:0 0 8px">Sorpresa: hoy los MENOS votados se llevan los puntos.</p>' : '')
+    + (g ? '<p class="muted" style="margin:0 0 8px">Los puntos son para los 5 peores.</p>' : '')
     + (jokerActsOn(date).length ? '<p class="muted" style="margin:0 0 8px">🃏 El Joker ha actuado hoy… ¿quién habrá sido?</p>' : '');
   return `<div class="card"><h3>${head}</h3>${note}` + (r.length
     ? r.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(pname(x.id))}</span><span><span class="muted">${esc(x.label || '')}</span> · +${x.pts}</span></div>`).join('')
-    : `<p class="muted">${g ? 'Nadie jugó.' : 'Nadie votó.'}</p>`) + `</div>`;
+    : `<p class="muted">${g ? 'Nadie jugó.' : 'Nadie votó.'}</p>`) +
+    ((a => a.length ? `<p style="margin:10px 0 0;font-size:14px">😴 ${g ? 'No jugaron' : 'No votaron'}: <b>${a.map(esc).join(', ')}</b> · +${ABSENT_PTS} cada uno</p>` : '')(absentees(date))) + `</div>`;
 }
 // Historial: días anteriores con sus 3 preguntas, el más votado de cada una y el top 5
 function pastDays() {
@@ -1073,7 +1099,7 @@ function renderHoy() {
     }).join('');
     const n = voterGroups().length, d = votersDone(t).length;
     html += `<div class="qcard" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-weight:700;font-size:14px">${d} de ${n} han votado</div><div class="prog"><i style="width:${n ? Math.round(d / n * 100) : 0}%"></i></div></div><div style="text-align:right"><div class="muted" style="font-size:12px">Resultados</div><b>${CLOSE_H}:00</b></div></div>`;
-    html += `<p class="hint">Elige a quién le pega más cada frase. Nadie ve lo que votas y puedes cambiar tu voto hasta el final. A las ${CLOSE_H}:00, o cuando hayan votado todos, los 5 más votados suman 5, 4, 3, 2 y 1 puntos.</p>`;
+    html += `<p class="hint">Elige a quién le pega más cada frase. Nadie ve lo que votas y puedes cambiar tu voto hasta el final. A las ${CLOSE_H}:00, o cuando hayan votado todos, los 5 más votados suman 5, 4, 3, 2 y 1 puntos. Si no respondes las 3, +${ABSENT_PTS}.</p>`;
     if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
   }
   html += `<button class="btn" style="width:100%;margin-top:4px" data-propose>✍️ Proponer una pregunta</button>`;
@@ -1142,7 +1168,7 @@ function eventHistory() {
   for (let k = 1; k <= 14; k++) {
     const d = addDays(t, -k); if (d < EPOCH || (S0() && d < madridOf(S0()).date)) break;
     const at = new Date(d + 'T20:00:00').getTime();
-    if (gameOf(d)) { const G = GAMES[gameOf(d)], w = dayTally(d)[0]; out.push({ at, t: `🎮 ${G.e} ${esc(G.n)}${w ? ': ganó ' + esc(pname(w.id)) + ' (' + esc(w.label) + ')' : ''}` }); }
+    if (gameOf(d)) { const G = GAMES[gameOf(d)], w = dayTally(d)[0]; out.push({ at, t: `🎮 ${G.e} ${esc(G.n)}${w ? ': el peor fue ' + esc(pname(w.id)) + ' (' + esc(w.label) + ')' : ''}` }); }
     else if (isInverted(d)) out.push({ at, t: '🔄 Día invertido: puntos para los menos votados' });
   }
   return out.sort((a, b) => b.at - a.at).slice(0, 10);
@@ -1389,6 +1415,7 @@ const HELP = {
     'Salen 3 frases. En cada una eliges a quién del grupo le pega más.',
     'Es secreto: nadie ve lo que votas ni cómo va la votación. Puedes cambiar tu voto, pero no dejarlo en blanco.',
     `A las ${CLOSE_H}:00, o antes si ya han votado todos, salen los resultados: los 5 más votados suman 5, 4, 3, 2 y 1 puntos.`,
+    `Si no respondes las 3 preguntas, sumas +${ABSENT_PTS}. Solo cuenta quien ha abierto la app en los últimos 3 días.`,
     'Esos puntos te llevan por las listas de Preguntas (pestaña Listas → Preguntas). Cualquiera puede proponer preguntas nuevas.']],
   motivos: ['📋 Los motivos', 'Lo que hacéis en la vida real', [
     'Cualquiera puede apuntar un motivo con el micro: ▲ si alguien la lía (sube hacia la Beltza) o ▼ si hace algo bueno (baja).',
@@ -1408,9 +1435,10 @@ const HELP = {
     'Hay cartas para quitar o sumar puntos, cambiarse los puntos con otro, inmunidad, juez con mazazos dobles, voto doble, anular votos…',
     'Cuando se usa, se anuncia en el chat. La inmunidad y el juez son secretos hasta que se notan.']],
   minijuego: ['🎮 Día de minijuego', 'Sin aviso, cada pocos días', [
-    'Algunos días, en vez de preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria o diana.',
+    'Algunos días, en vez de preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria, diana o «la mayoría» (adivina qué carta elegirá más gente).',
     'Solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado.',
-    `A las ${CLOSE_H}:00, o cuando hayan jugado todos, los 5 mejores suman 5, 4, 3, 2 y 1 puntos en Preguntas.`]],
+    `A las ${CLOSE_H}:00, o cuando hayan jugado todos, los 5 PEORES suman puntos en Preguntas: el peor 5, luego 4, 3, 2 y 1. Hazlo bien y te libras.`,
+    `Si no juegas, sumas +${ABSENT_PTS}. Escaquearse sale caro.`]],
   lobo: ['🐺 Lobo y pueblo', 'Partida de varios días', [
     'Cada uno recibe un rol secreto: lobo, vidente, bruja, cazador o aldeano. Míralo en Eventos sin que nadie vea tu pantalla.',
     'De noche (20:00–8:00) los lobos eligen a quién devorar. La vidente descubre si alguien es lobo; la bruja tiene una poción para salvar y otra para envenenar, una vez cada una.',
@@ -1673,13 +1701,57 @@ $('#view-txat').addEventListener('click', async e => {
 /* ======================= minijuegos ======================= */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const GAMES = {
-  reflejos: { e: '⚡', n: 'Reflejos', d: 'Toca en cuanto la pantalla se ponga verde. 3 rondas; gana la media más rápida. Si tocas antes, +1000 ms.', better: 'low', fmt: v => `${v} ms` },
+  reflejos: { e: '⚡', n: 'Reflejos', d: 'Toca en cuanto la pantalla se ponga verde. 3 rondas; cuenta la media. Si tocas antes, +1000 ms.', better: 'low', fmt: v => `${v} ms` },
   crono: { e: '⏱️', n: 'Para en 10 s', d: 'Arranca el cronómetro y páralo lo más cerca posible de 10,00 s. A los 3 segundos se esconde.', better: 'low', fmt: (v, raw) => raw != null ? `${(raw / 1000).toFixed(2)} s` : `a ${(v / 1000).toFixed(2)} s` },
   machaca: { e: '👆', n: 'Machaca botones', d: 'Toca la pantalla todas las veces que puedas en 10 segundos.', better: 'high', fmt: v => `${v} toques` },
-  memoria: { e: '🧠', n: 'Memoria', d: 'Repite la secuencia de colores. Cada ronda se alarga uno. Gana la secuencia más larga.', better: 'high', fmt: v => `${v} colores` },
+  memoria: { e: '🧠', n: 'Memoria', d: 'Repite la secuencia de colores. Cada ronda se alarga uno.', better: 'high', fmt: v => `${v} colores` },
+  mayoria: { e: '🐑', n: 'La mayoría', d: '5 rondas de 3 cartas. Elige la que crees que elegirá más gente: en cada ronda pierden los que eligieron la carta MENOS elegida.', better: 'low', minority: true,
+    fmt: v => `${v} ronda${v === 1 ? '' : 's'} perdida${v === 1 ? '' : 's'}` },
   diana: { e: '🎯', n: 'Diana', d: 'Toca 8 veces la diana que se mueve, lo más rápido posible. Cada fallo suma 0,5 s.', better: 'low', fmt: v => `${(v / 1000).toFixed(2)} s` }
 };
+const DECKS = [
+  ['¿Qué comida?', [['🍕', 'Pizza'], ['🍔', 'Burger'], ['🌮', 'Tacos'], ['🍣', 'Sushi'], ['🥘', 'Paella'], ['🍝', 'Pasta'], ['🥩', 'Chuletón'], ['🍤', 'Gambas'], ['🥗', 'Ensalada']]],
+  ['¿Qué bebida?', [['🍺', 'Cerveza'], ['🍷', 'Vino'], ['🥤', 'Refresco'], ['☕', 'Café'], ['🍹', 'Cóctel'], ['🥃', 'Whisky'], ['💧', 'Agua']]],
+  ['¿Qué color?', [['🔴', 'Rojo'], ['🔵', 'Azul'], ['🟢', 'Verde'], ['🟡', 'Amarillo'], ['🟣', 'Morado'], ['⚫', 'Negro'], ['⚪', 'Blanco'], ['🟠', 'Naranja']]],
+  ['¿Qué número?', [['1️⃣', 'Uno'], ['2️⃣', 'Dos'], ['3️⃣', 'Tres'], ['4️⃣', 'Cuatro'], ['5️⃣', 'Cinco'], ['6️⃣', 'Seis'], ['7️⃣', 'Siete'], ['8️⃣', 'Ocho'], ['9️⃣', 'Nueve']]],
+  ['¿Qué animal?', [['🐶', 'Perro'], ['🐱', 'Gato'], ['🐴', 'Caballo'], ['🦁', 'León'], ['🐻', 'Oso'], ['🐧', 'Pingüino'], ['🦊', 'Zorro'], ['🐷', 'Cerdo']]],
+  ['¿Qué plan?', [['🏖️', 'Playa'], ['🏔️', 'Monte'], ['🏙️', 'Ciudad'], ['🛋️', 'Sofá'], ['🎉', 'Fiesta'], ['🍻', 'Bar'], ['🎬', 'Cine'], ['⚽', 'Partido']]],
+  ['¿Qué deporte?', [['⚽', 'Fútbol'], ['🏀', 'Baloncesto'], ['🎾', 'Tenis'], ['🚴', 'Bici'], ['🏄', 'Surf'], ['🏐', 'Voley'], ['🎳', 'Bolos'], ['🏓', 'Ping-pong']]],
+  ['¿Qué estación?', [['🌸', 'Primavera'], ['☀️', 'Verano'], ['🍂', 'Otoño'], ['❄️', 'Invierno']]],
+  ['¿Qué fruta?', [['🍎', 'Manzana'], ['🍌', 'Plátano'], ['🍓', 'Fresa'], ['🍉', 'Sandía'], ['🍍', 'Piña'], ['🍇', 'Uvas'], ['🍑', 'Melocotón'], ['🥝', 'Kiwi']]],
+  ['¿Qué dulce?', [['🍫', 'Chocolate'], ['🍦', 'Helado'], ['🍩', 'Donut'], ['🍰', 'Tarta'], ['🥐', 'Croissant'], ['🍪', 'Galleta'], ['🍮', 'Flan']]],
+];
+// Las mismas 5 rondas y cartas para todo el grupo ese día
+const seededPick = (arr, n, seed) => arr.map((x, i) => [hash(seed + '|' + i), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+const mayoriaRounds = date => seededPick(DECKS, 5, GROUP() + '|may|' + date).map(([q, opts], r) => ({ q, cards: seededPick(opts, 3, GROUP() + '|may|' + date + '|' + r) }));
+// Rondas perdidas por persona: en cada ronda pierden los que eligieron la carta menos elegida (si todas empatan, nadie)
+function mayoriaLosses(date) {
+  const picks = {};
+  for (const [, x] of scoreDocs(date)) { if (typeof x.score !== 'number' || typeof x.raw !== 'string' || x.raw.length !== 5) continue;
+    const pid = personOfName(x.name || (state.members[x.uid] || {}).name); if (pid && !picks[pid]) picks[pid] = x.raw; }
+  const lost = Object.fromEntries(Object.keys(picks).map(p => [p, 0]));
+  for (let r = 0; r < 5; r++) {
+    const n = [0, 0, 0]; for (const p in picks) n[+picks[p][r]]++;
+    const used = n.filter(x => x > 0), min = Math.min(...used);
+    if (used.length < 2 || used.every(x => x === min)) continue;
+    for (const p in picks) if (n[+picks[p][r]] === min) lost[p]++;
+  }
+  return lost;
+}
 const RUN = {
+  async mayoria(box) {
+    const rounds = mayoriaRounds(today()); let raw = '';
+    for (let r = 0; r < 5; r++) {
+      const R = rounds[r];
+      raw += await new Promise(res => {
+        box.innerHTML = `<div class="muted" style="font-weight:800;letter-spacing:.06em">RONDA ${r + 1} DE 5</div><div style="font-size:22px;font-weight:900;margin:6px 0 14px">${R.q}</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%">${R.cards.map((c, i) => `<button class="btn" data-may="${i}" style="height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:15px;border-radius:14px;border:1px solid var(--line)"><span style="font-size:40px">${c[0]}</span>${c[1]}</button>`).join('')}</div>
+          <div class="muted" style="margin-top:12px;font-size:13px">¿Qué elegirá la mayoría?</div>`;
+        box.querySelectorAll('[data-may]').forEach(b => b.onclick = () => { box.querySelectorAll('[data-may]').forEach(x => x.disabled = true); b.style.borderColor = 'var(--txt)'; setTimeout(() => res(b.dataset.may), 350); });
+      });
+    }
+    return { score: 0, raw };
+  },
   async reflejos(box) {
     const times = [];
     for (let r = 0; r < 3; r++) {
@@ -1780,7 +1852,7 @@ async function playGame(date) {
   try { r = await RUN[gid](box); } catch (e) { console.error(e); r = { score: G.better === 'low' ? 999999 : 0 }; }
   try { await store.patch('scores', id, { score: r.score, ...(r.raw != null ? { raw: r.raw } : {}), at: Date.now() }); }
   catch (e) { console.error(e); toast('No se pudo guardar el resultado'); }
-  box.innerHTML = `<div class="gbig">${esc(G.fmt(r.score, r.raw))}</div><div class="muted">¡Guardado! El ranking sale cuando hayan jugado todos, o a las ${CLOSE_H}:00.</div>`;
+  box.innerHTML = `<div class="gbig">${G.minority ? '¡Hecho!' : esc(G.fmt(r.score, r.raw))}</div><div class="muted">¡Guardado! El ranking sale cuando hayan jugado todos, o a las ${CLOSE_H}:00.</div>`;
   $('#gameClose').hidden = false;
 }
 $('#gameClose').addEventListener('click', () => { $('#dlgGame').close(); render(); });
@@ -1788,9 +1860,9 @@ $('#dlgGame').addEventListener('cancel', e => { if ($('#gameClose').hidden) e.pr
 function gameCard(t) {
   const gid = gameOf(t), G = GAMES[gid], mine = state.scores[`${t}_${store.voter}`];
   return `<div class="card"><h3>🎮 Hoy toca minijuego</h3><p style="font-size:22px;font-weight:900;margin:0 0 4px">${G.e} ${esc(G.n)}</p><p class="muted" style="margin:0 0 12px">${esc(G.d)}</p>` +
-    (mine ? `<p class="ok" style="font-size:15px">✓ Ya has jugado${typeof mine.score === 'number' ? ': ' + esc(G.fmt(mine.score, mine.raw)) : ' (lo dejaste a medias)'}</p>`
+    (mine ? `<p class="ok" style="font-size:15px">✓ Ya has jugado${typeof mine.score !== 'number' ? ' (lo dejaste a medias)' : G.minority ? '. A las ' + CLOSE_H + ':00 sabrás cuántas rondas has perdido.' : ': ' + esc(G.fmt(mine.score, mine.raw))}</p>`
           : `<button class="btn pri" style="width:100%" data-play="${esc(t)}">Jugar · 1 intento</button>`) +
-    `<p class="muted" style="margin-top:12px">🔒 Los resultados de los demás no se ven hasta el final. Han jugado ${votersDone(t).length} de ${voterGroups().length}. Ranking cuando hayan jugado todos, o a las ${CLOSE_H}:00.</p></div>`;
+    `<p class="muted" style="margin-top:12px">🔒 Los resultados de los demás no se ven hasta el final. Han jugado ${votersDone(t).length} de ${voterGroups().length}. Ranking cuando hayan jugado todos, o a las ${CLOSE_H}:00. Ojo: los 5 peores suman puntos, y quien no juega, +${ABSENT_PTS}.</p></div>`;
 }
 
 /* ======================= cartas del destino ======================= */
@@ -2189,7 +2261,7 @@ async function evGo(k) {
   } else if (k === 'juegos') {
     const votes = validVotes().some(v => v.date === t);
     if (!await askConfirm(votes ? 'Hoy ya hay votos: si lanzas un minijuego, los votos de hoy dejan de contar. ¿Seguir?' : '¿Cambiar las preguntas de hoy por un minijuego al azar?')) return;
-    const g = GAME_IDS[Math.floor(Math.random() * GAME_IDS.length)];
+    const g = GAME_IDS2[Math.floor(Math.random() * GAME_IDS2.length)];
     await store.setSettings({ evDay: { ...(state.settings.evDay || {}), [t]: 'game:' + g } });
     say(`🎮 ¡Sorpresa! Hoy toca minijuego: ${GAMES[g].e} ${GAMES[g].n}. Un solo intento.`);
   } else if (k === 'invertido') {

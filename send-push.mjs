@@ -75,15 +75,17 @@ async function claim(key) {
 // ---------- Calendario de minijuegos y día invertido (idéntico al de la app) ----------
 const EPOCH = '2026-12-09';
 const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
-const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana' };
+const GAME_IDS2 = [...GAME_IDS, 'mayoria'], GAMES2_FROM = '2026-12-10';
+const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana', mayoria: '🐑 La mayoría' };
 function hash(s) { let h = 2166136261 >>> 0; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
 const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 function baseGame(g, day) {
   if (day < EPOCH) return null;
   let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1;
   while (d <= day) {
-    let idx = hash(g + '|game|' + d) % GAME_IDS.length; if (idx === prev) idx = (idx + 1) % GAME_IDS.length; prev = idx;
-    if (d === day) return GAME_IDS[idx];
+    const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS;
+    let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx;
+    if (d === day) return L[idx];
     k++; d = addDays(d, 3 + hash(g + '|gap|' + k) % 2);
   }
   return null;
@@ -149,8 +151,8 @@ if (modes.has('reminder')) {
       const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
       if (!left) { skipped++; return; }
       return send(s, { title: 'BLACK LIST · última media hora',
-        body: gameOf(s.group, date) ? 'Te falta jugar el minijuego de hoy. Los resultados salen a las 20:00.'
-          : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Los resultados salen a las 20:00.`,
+        body: gameOf(s.group, date) ? 'Te falta jugar el minijuego de hoy. Si no juegas, +3. Los resultados salen a las 20:00.'
+          : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Si no votas, +3. Los resultados salen a las 20:00.`,
         url: './#hoy' }, 300);
     }));
   } else console.log('El recordatorio ya se envió hoy.');
@@ -159,16 +161,23 @@ if (modes.has('reminder')) {
 if (modes.has('results')) {
   for (const g of groups) {
     // Activos en los últimos 3 días, agrupados por nombre (varios móviles de la misma persona cuentan como 1)
-    const cut = Date.now() - 3 * 864e5, by = {};
+    const cut = Date.now() - 3 * 864e5, by = {}, names = {};
     (await db.collection(`groups/${g}/members`).get()).docs.forEach(d => {
       const v = d.data(); if ((v.at || 0) < cut) return;
-      const k = (v.name || d.id).trim().toLowerCase(); (by[k] = by[k] || []).push(d.id);
+      const k = (v.name || d.id).trim().toLowerCase(); (by[k] = by[k] || []).push(d.id); names[d.id] = v.name;
     });
     const members = Object.values(by);
     const counts = await doneByVoter(g);
     const done = members.filter(ids => ids.some(m => (counts[m] || 0) >= 3)).length;
     const all = members.length > 0 && done === members.length;
     const closed = all || now.secs >= H(20);
+    // Congela quién no ha votado / jugado (+3 en Preguntas). Solo se escribe una vez por día.
+    if (closed && date >= '2026-12-10') {
+      const aref = db.doc(`groups/${g}/absent/${date}`);
+      let ok = counts;   // en minijuego, dejarlo a medias (score null) cuenta como no jugado
+      if (gameOf(g, date)) { ok = {}; (await db.collection(`groups/${g}/scores`).where('date', '==', date).get()).forEach(d => { const v = d.data(); if (typeof v.score === 'number') ok[v.uid] = 3; }); }
+      if (!(await aref.get()).exists) await aref.set({ names: members.filter(ids => !ids.some(m => (ok[m] || 0) >= 3)).map(ids => names[ids[0]]).filter(Boolean), at: Date.now() });
+    }
     console.log(`Grupo ${g}: han votado ${done}/${members.length}${closed ? ' → resultados' : ''}`);
     if (!closed || !(await claim(`results_${g}`))) continue;
     const gm = gameOf(g, date), inv = isInverted(g, date);
