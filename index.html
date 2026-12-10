@@ -1844,15 +1844,33 @@ async function playGame(date) {
   if (state.scores[id]) { toast('Ya has jugado hoy'); return; }
   if (phase() !== 'abierta') { toast('El minijuego está cerrado'); return; }
   if (!await askConfirm(`${G.e} ${G.n}: solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado. ¿Empezar?`)) return;
-  try { await store.put('scores', id, { date, uid: store.voter, name: me.name || '', game: gid, score: null, at: Date.now() }); }
-  catch (e) { console.error(e); toast('No se pudo empezar'); return; }
+  // El juego se abre YA: no esperamos a que el servidor confirme (con mala cobertura parecía que no pasaba nada)
   const d = $('#dlgGame'), box = $('#gameBox');
   $('#gameTitle').textContent = `${G.e} ${G.n}`; $('#gameDesc').textContent = G.d; $('#gameClose').hidden = true;
-  box.innerHTML = ''; box.style.background = ''; d.showModal();
+  box.innerHTML = ''; box.style.background = ''; if (!d.open) d.showModal();
+  let startErr = null;
+  const started = store.put('scores', id, { date, uid: store.voter, name: me.name || '', game: gid, score: null, at: Date.now() }).catch(e => { startErr = e; });
+  await sleep(50);
+  if (startErr) { console.error(startErr); box.innerHTML = '<div class="gbig">😕</div><div class="muted">No se pudo empezar. Revisa la conexión y vuelve a intentarlo.</div>'; $('#gameClose').hidden = false; return; }
   let r;
   try { r = await RUN[gid](box); } catch (e) { console.error(e); r = { score: G.better === 'low' ? 999999 : 0 }; }
-  try { await store.patch('scores', id, { score: r.score, ...(r.raw != null ? { raw: r.raw } : {}), at: Date.now() }); }
-  catch (e) { console.error(e); toast('No se pudo guardar el resultado'); }
+  const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+  let patching = null;
+  const save = async () => {
+    box.innerHTML = '<div class="gbig">⏳</div><div class="muted">Guardando…</div>';
+    if (typeof (state.scores[id] || {}).score === 'number') return;   // ya llegó en un intento anterior
+    await timeout(started, 12000); if (startErr) throw startErr;
+    patching = patching || store.patch('scores', id, { score: r.score, ...(r.raw != null ? { raw: r.raw } : {}), at: Date.now() });
+    await timeout(patching, 12000);
+  };
+  for (;;) {
+    try { await save(); break; }
+    catch (e) {
+      console.error(e); if (e.message !== 'timeout') patching = null;
+      box.innerHTML = `<div class="gbig">📶</div><div class="muted">No se pudo guardar tu resultado. Comprueba la conexión y pulsa reintentar (no cierres la app).</div><button class="btn pri" id="gameRetrySave" style="margin-top:14px">Reintentar</button>`;
+      await new Promise(res => box.querySelector('#gameRetrySave').onclick = res);
+    }
+  }
   box.innerHTML = `<div class="gbig">${G.minority ? '¡Hecho!' : esc(G.fmt(r.score, r.raw))}</div><div class="muted">¡Guardado! El ranking sale cuando hayan jugado todos, o a las ${CLOSE_H}:00.</div>`;
   $('#gameClose').hidden = false;
 }
@@ -1862,11 +1880,19 @@ async function allowRetry() {
   if (!isMaster()) return;
   const t = today(), by = {};
   for (const [id, x] of scoreDocs(t)) { const n = x.name || (state.members[x.uid] || {}).name || '¿?'; (by[normName(n)] = by[normName(n)] || { id: normName(n), name: n, ids: [], x }).ids.push(id); }
-  // Solo quien se ha quedado a medias (algo falló), sin enseñar resultados de nadie
-  const list = Object.values(by).filter(p => p.ids.every(id => typeof state.scores[id].score !== 'number')).map(p => ({ id: p.id, name: p.name }));
-  if (!list.length) { toast('Nadie se ha quedado a medias hoy'); return; }
-  const k = await pickPerson('🔁 Se quedaron a medias. ¿Quién vuelve a jugar?', list); if (!k) return;
-  if (!await askConfirm(`¿Borrar el intento de ${by[k].name} para que vuelva a jugar? Su resultado de hoy desaparece.`)) return;
+  // Todos los que han empezado, sin puntuaciones: terminó / a medias (algo falló) / jugando ahora mismo
+  const st = p => { const xs = p.ids.map(id => state.scores[id]);
+    if (xs.some(x => typeof x.score === 'number')) return 0;
+    return Date.now() - Math.max(...xs.map(x => x.at || 0)) < 10 * 60e3 ? 2 : 1; };
+  const LBL = ['✓ terminó', '⚠️ se quedó a medias', '⏳ jugando ahora'];
+  const list = Object.values(by).sort((a, b) => (st(a) === 1 ? -1 : 0) - (st(b) === 1 ? -1 : 0) || a.name.localeCompare(b.name, 'es'))
+    .map(p => ({ id: p.id, name: `${p.name} · ${LBL[st(p)]}` }));
+  if (!list.length) { toast('Hoy todavía no ha jugado nadie'); return; }
+  const k = await pickPerson('🔁 ¿Quién vuelve a jugar?', list); if (!k) return;
+  const sk = st(by[k]);
+  if (!await askConfirm(sk === 2 ? `${by[k].name} está jugando ahora mismo. ¿Seguro que quieres borrar su intento?`
+    : sk === 0 ? `${by[k].name} terminó su partida. ¿Borrar su resultado para que vuelva a jugar?`
+    : `¿Dejar que ${by[k].name} vuelva a jugar?`)) return;
   try { for (const id of by[k].ids) await store.del('scores', id); toast(`🔁 ${by[k].name} ya puede volver a jugar`); render(); renderEvPanel(); }
   catch (e) { console.error(e); toast('No se pudo'); }
 }
