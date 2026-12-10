@@ -1081,6 +1081,7 @@ function renderHoy() {
   } else if (ph === 'cerrada') {
     html += resultsCard(hourPhase() === 'abierta' ? (gameOf(t) ? 'Resultados de hoy · ya han jugado todos' : 'Resultados de hoy · ya han votado todos') : 'Resultados de hoy', t);
     html += `<p class="muted" style="text-align:center;margin:-4px 0 14px">Mañana a las ${OPEN_H}:00, nuevo reto.</p>`;
+    if (isMaster() && gameOf(t) && hourPhase() === 'abierta') html += `<button class="linkbtn" data-retry style="display:block;margin:0 auto 14px">🔁 Dejar repetir a alguien (máster)</button>`;
   } else if (gameOf(t)) {
     html += gameCard(t);
     if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
@@ -1856,12 +1857,25 @@ async function playGame(date) {
   $('#gameClose').hidden = false;
 }
 $('#gameClose').addEventListener('click', () => { $('#dlgGame').close(); render(); });
+// El máster puede dejar que alguien repita el minijuego de hoy (borra su intento)
+async function allowRetry() {
+  if (!isMaster()) return;
+  const t = today(), by = {};
+  for (const [id, x] of scoreDocs(t)) { const n = x.name || (state.members[x.uid] || {}).name || '¿?'; (by[normName(n)] = by[normName(n)] || { id: normName(n), name: n, ids: [], x }).ids.push(id); }
+  const list = Object.values(by).map(p => ({ id: p.id, name: `${p.name} · ${typeof p.x.score === 'number' ? GAMES[gameOf(t)].minority ? 'jugado' : GAMES[gameOf(t)].fmt(p.x.score, p.x.raw) : 'a medias'}` }));
+  if (!list.length) { toast('Hoy todavía no ha jugado nadie'); return; }
+  const k = await pickPerson('🔁 ¿Quién puede volver a jugar?', list); if (!k) return;
+  if (!await askConfirm(`¿Borrar el intento de ${by[k].name} para que vuelva a jugar? Su resultado de hoy desaparece.`)) return;
+  try { for (const id of by[k].ids) await store.del('scores', id); toast(`🔁 ${by[k].name} ya puede volver a jugar`); render(); renderEvPanel(); }
+  catch (e) { console.error(e); toast('No se pudo'); }
+}
 $('#dlgGame').addEventListener('cancel', e => { if ($('#gameClose').hidden) e.preventDefault(); });
 function gameCard(t) {
   const gid = gameOf(t), G = GAMES[gid], mine = state.scores[`${t}_${store.voter}`];
   return `<div class="card"><h3>🎮 Hoy toca minijuego</h3><p style="font-size:22px;font-weight:900;margin:0 0 4px">${G.e} ${esc(G.n)}</p><p class="muted" style="margin:0 0 12px">${esc(G.d)}</p>` +
     (mine ? `<p class="ok" style="font-size:15px">✓ Ya has jugado${typeof mine.score !== 'number' ? ' (lo dejaste a medias)' : G.minority ? '. A las ' + CLOSE_H + ':00 sabrás cuántas rondas has perdido.' : ': ' + esc(G.fmt(mine.score, mine.raw))}</p>`
           : `<button class="btn pri" style="width:100%" data-play="${esc(t)}">Jugar · 1 intento</button>`) +
+    (isMaster() && hourPhase() === 'abierta' ? `<button class="linkbtn" data-retry style="margin-top:10px">🔁 Dejar repetir a alguien (máster)</button>` : '') +
     `<p class="muted" style="margin-top:12px">🔒 Los resultados de los demás no se ven hasta el final. Han jugado ${votersDone(t).length} de ${voterGroups().length}. Ranking cuando hayan jugado todos, o a las ${CLOSE_H}:00. Ojo: los 5 peores suman puntos, y quien no juega, +${ABSENT_PTS}.</p></div>`;
 }
 
@@ -2176,8 +2190,9 @@ document.querySelectorAll('#nav [data-view]').forEach(b => b.addEventListener('c
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome' && d.id !== 'dlgGame') d.close(); }));
 document.querySelector('main').addEventListener('click', async e => {
-  const t = e.target.closest('[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
+  const t = e.target.closest('[data-retry],[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
   if (!t) return; const d = t.dataset;
+  if ('retry' in d) { allowRetry(); return; }
   if (d.lobo) { loboDo(d.lobo); return; }
   if (d.help) { openHelp(d.help); return; }
   if (d.joker) { jokerAct(d.joker); return; }
@@ -2225,7 +2240,8 @@ function renderEvPanel() {
     row('joker', EVK[0][1], EVK[0][2], j && !jokerCaught(j) ? 'En marcha' : '', j && !jokerCaught(j) ? b('joker', 'Terminar', 'end') : b('joker', 'Lanzar', 'go')) +
     row('cartas', EVK[1][1], EVK[1][2], cardsOpen ? `${cardsOpen} sin usar` : '', b('cartas', 'Lanzar', 'go')) +
     row('juegos', EVK[2][1], EVK[2][2], gameOf(t) ? 'Hoy: ' + GAMES[gameOf(t)].n : '', gameOf(t) ? b('juegos', 'Quitar hoy', 'end', closed) : b('juegos', 'Lanzar hoy', 'go', closed)) +
-    row('invertido', EVK[3][1], EVK[3][2], isInverted(t) ? 'Hoy es invertido' : '', isInverted(t) ? b('invertido', 'Quitar hoy', 'end', closed) : b('invertido', 'Hoy', 'go', closed || !!gameOf(t))) +
+    (gameOf(t) && hourPhase() === 'abierta' ? `<div style="padding:0 0 10px"><button class="btn sm" data-evretry style="width:100%">🔁 Dejar repetir a alguien</button></div>` : '') +
+    row('invertido', EVK[3][1], EVK[3][2], isInverted(t) ? 'Hoy es invertido' : '', isInverted(t) ? b('invertido', 'Quitar hoy', 'end', closed) : b('invertido', 'Lanzar hoy', 'go', closed || !!gameOf(t))) +
     row('lobo', '🐺 Lobo y pueblo', 'Cada 2–3 semanas · mín. 6 activos', currentLobo() ? 'En marcha · ' + phaseName(loboState(currentLobo()).cur) : '', currentLobo() ? b('lobo', 'Terminar', 'end') : b('lobo', 'Lanzar', 'go')) +
     `<p class="muted" style="font-size:12px;margin:8px 0 0">Los cambios de «Al azar» en minijuegos y día invertido cuentan desde mañana, para no cambiar el día de hoy.</p>`;
 }
@@ -2291,6 +2307,7 @@ async function evEnd(k) {
   renderEvPanel(); render();
 }
 $('#evPanel').addEventListener('click', e => {
+  if (e.target.closest('[data-evretry]')) { allowRetry(); return; }
   const g = e.target.closest('[data-evgo]'); if (g) { evGo(g.dataset.evgo); return; }
   const n = e.target.closest('[data-evend]'); if (n) evEnd(n.dataset.evend);
 });
