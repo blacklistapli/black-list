@@ -1862,9 +1862,10 @@ async function allowRetry() {
   if (!isMaster()) return;
   const t = today(), by = {};
   for (const [id, x] of scoreDocs(t)) { const n = x.name || (state.members[x.uid] || {}).name || '¿?'; (by[normName(n)] = by[normName(n)] || { id: normName(n), name: n, ids: [], x }).ids.push(id); }
-  const list = Object.values(by).map(p => ({ id: p.id, name: `${p.name} · ${typeof p.x.score === 'number' ? GAMES[gameOf(t)].minority ? 'jugado' : GAMES[gameOf(t)].fmt(p.x.score, p.x.raw) : 'a medias'}` }));
-  if (!list.length) { toast('Hoy todavía no ha jugado nadie'); return; }
-  const k = await pickPerson('🔁 ¿Quién puede volver a jugar?', list); if (!k) return;
+  // Solo quien se ha quedado a medias (algo falló), sin enseñar resultados de nadie
+  const list = Object.values(by).filter(p => p.ids.every(id => typeof state.scores[id].score !== 'number')).map(p => ({ id: p.id, name: p.name }));
+  if (!list.length) { toast('Nadie se ha quedado a medias hoy'); return; }
+  const k = await pickPerson('🔁 Se quedaron a medias. ¿Quién vuelve a jugar?', list); if (!k) return;
   if (!await askConfirm(`¿Borrar el intento de ${by[k].name} para que vuelva a jugar? Su resultado de hoy desaparece.`)) return;
   try { for (const id of by[k].ids) await store.del('scores', id); toast(`🔁 ${by[k].name} ya puede volver a jugar`); render(); renderEvPanel(); }
   catch (e) { console.error(e); toast('No se pudo'); }
