@@ -76,17 +76,22 @@ async function claim(key) {
 const EPOCH = '2026-12-09';
 const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
 const GAME_IDS2 = [...GAME_IDS, 'mayoria'], GAMES2_FROM = '2026-12-10';
-const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana', mayoria: '🐑 La mayoría' };
+// Desde el 11/12/2026: entra «Locura», no se repite ninguno de los 2 últimos juegos y el hueco entre días de minijuego varía de 2 a 5 días
+const GAME_IDS3 = [...GAME_IDS2, 'locura'], GAMES3_FROM = '2026-12-11';
+const GAP3 = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5];   // 2 días 20 %, 3 días 30 %, 4 días 30 %, 5 días 20 %
+const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana', mayoria: '🐑 La mayoría', locura: '⚡ Locura' };
 function hash(s) { let h = 2166136261 >>> 0; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
 const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 function baseGame(g, day) {
   if (day < EPOCH) return null;
-  let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1;
+  let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, recent = [];
   while (d <= day) {
-    const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS;
-    let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx;
-    if (d === day) return L[idx];
-    k++; d = addDays(d, 3 + hash(g + '|gap|' + k) % 2);
+    let id;
+    if (d >= GAMES3_FROM) { const L = GAME_IDS3; let idx = hash(g + '|game|' + d) % L.length; while (recent.includes(L[idx])) idx = (idx + 1) % L.length; id = L[idx]; }
+    else { const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS; let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx; id = L[idx]; }
+    recent = [id, ...recent].slice(0, 2);
+    if (d === day) return id;
+    k++; d = addDays(d, d >= GAMES3_FROM ? GAP3[hash(g + '|gap3|' + k) % 10] : 3 + hash(g + '|gap|' + k) % 2);
   }
   return null;
 }

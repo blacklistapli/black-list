@@ -459,16 +459,21 @@ const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate
 const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
 // Desde el 10/12/2026 entra «La mayoría»; antes se usa la lista vieja para no cambiar días pasados
 const GAME_IDS2 = [...GAME_IDS, 'mayoria'], GAMES2_FROM = '2026-12-10';
+// Desde el 11/12/2026: entra «Locura», no se repite ninguno de los 2 últimos juegos y el hueco entre días de minijuego varía de 2 a 5 días
+const GAME_IDS3 = [...GAME_IDS2, 'locura'], GAMES3_FROM = '2026-12-11';
+const GAP3 = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5];   // 2 días 20 %, 3 días 30 %, 4 días 30 %, 5 días 20 %
 const _gameCache = {};
 function baseGame(date) {
   const g = GROUP(); if (!date || date < EPOCH) return null;
   const key = g + '|' + date; if (key in _gameCache) return _gameCache[key];
-  let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, res = null;
+  let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, res = null, recent = [];
   while (d <= date) {
-    const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS;
-    let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx;
-    if (d === date) { res = L[idx]; break; }
-    k++; d = addDays(d, 3 + hash(g + '|gap|' + k) % 2);
+    let id;
+    if (d >= GAMES3_FROM) { const L = GAME_IDS3; let idx = hash(g + '|game|' + d) % L.length; while (recent.includes(L[idx])) idx = (idx + 1) % L.length; id = L[idx]; }
+    else { const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS; let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx; id = L[idx]; }
+    recent = [id, ...recent].slice(0, 2);
+    if (d === date) { res = id; break; }
+    k++; d = addDays(d, d >= GAMES3_FROM ? GAP3[hash(g + '|gap3|' + k) % 10] : 3 + hash(g + '|gap|' + k) % 2);
   }
   return (_gameCache[key] = res);
 }
@@ -1436,7 +1441,7 @@ const HELP = {
     'Hay cartas para quitar o sumar puntos, cambiarse los puntos con otro, inmunidad, juez con mazazos dobles, voto doble, anular votos…',
     'Cuando se usa, se anuncia en el chat. La inmunidad y el juez son secretos hasta que se notan.']],
   minijuego: ['🎮 Día de minijuego', 'Sin aviso, cada pocos días', [
-    'Algunos días, en vez de preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria, diana o «la mayoría» (adivina qué carta elegirá más gente).',
+    'Algunos días, en vez de preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria, diana, «la mayoría» (adivina qué carta elegirá más gente) o «locura» (microjuegos a toda velocidad).',
     'Solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado.',
     `A las ${CLOSE_H}:00, o cuando hayan jugado todos, los 5 PEORES suman puntos en Preguntas: el peor 5, luego 4, 3, 2 y 1. Hazlo bien y te libras.`,
     `Si no juegas, sumas +${ABSENT_PTS}. Escaquearse sale caro.`]],
@@ -1706,6 +1711,8 @@ const GAMES = {
   crono: { e: '⏱️', n: 'Para en 10 s', d: 'Arranca el cronómetro y páralo lo más cerca posible de 10,00 s. A los 3 segundos se esconde.', better: 'low', fmt: (v, raw) => raw != null ? `${(raw / 1000).toFixed(2)} s` : `a ${(v / 1000).toFixed(2)} s` },
   machaca: { e: '👆', n: 'Machaca botones', d: 'Toca la pantalla todas las veces que puedas en 10 segundos.', better: 'high', fmt: v => `${v} toques` },
   memoria: { e: '🧠', n: 'Memoria', d: 'Repite la secuencia de colores. Cada ronda se alarga uno.', better: 'high', fmt: v => `${v} colores` },
+  locura: { e: '⚡', n: 'Locura', d: 'Microjuegos de pocos segundos, uno detrás de otro y cada vez más rápido. Tienes 3 vidas.', better: 'high',
+    fmt: v => `${v} microjuego${v === 1 ? '' : 's'}` },
   mayoria: { e: '🐑', n: 'La mayoría', d: '5 rondas de 3 cartas. Elige la que crees que elegirá más gente: en cada ronda pierden los que eligieron la carta MENOS elegida.', better: 'low', minority: true,
     fmt: v => `${v} ronda${v === 1 ? '' : 's'} perdida${v === 1 ? '' : 's'}` },
   diana: { e: '🎯', n: 'Diana', d: 'Toca 8 veces la diana que se mueve, lo más rápido posible. Cada fallo suma 0,5 s.', better: 'low', fmt: v => `${(v / 1000).toFixed(2)} s` }
@@ -1739,7 +1746,171 @@ function mayoriaLosses(date) {
   }
   return lost;
 }
+// ⚡ Locura: microjuegos de pocos segundos, uno detrás de otro, cada vez más rápido. 3 vidas.
+// Devuelve { score: microjuegos superados }.
+async function runLocura(box) {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const rnd = n => Math.floor(Math.random() * n);
+  const pick = a => a[rnd(a.length)];
+  const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  box.style.touchAction = 'none'; box.style.padding = '0';
+  const css = `<style>
+    .lz-top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-weight:800;font-size:14px;z-index:3}
+    .lz-bar{position:absolute;left:0;bottom:0;height:6px;background:#f2c230;z-index:3}
+    .lz-stage{position:absolute;inset:34px 0 6px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+    .lz-cmd{font-size:40px;font-weight:900;letter-spacing:.02em;text-align:center;line-height:1.1}
+    .lz-grid{display:grid;gap:10px}
+    .lz-btn{border:0;border-radius:16px;background:#2b2f36;color:#eceef1;font:inherit;font-weight:800;font-size:22px;min-width:76px;min-height:76px;display:grid;place-items:center;cursor:pointer}
+    .lz-btn:active{transform:scale(.95)}
+    .lz-abs{position:absolute;font-size:44px;line-height:1;border:0;background:none;padding:6px;cursor:pointer}
+  </style>`;
+  let lives = 3, score = 0, speed = 1;
+  const top = () => `<div class="lz-top"><span>${'❤️'.repeat(lives)}${'🖤'.repeat(3 - lives)}</span><span>⚡ ${score}</span></div>`;
+
+  // Cada microjuego: (stage, T, finish) → llama finish(true|false). Si se acaba el tiempo, cuenta por defecto (def).
+  const GAMES = [
+    { cmd: '¡Toca!', run(st, T, fin) {
+        const good = pick(['🍕', '🍺', '⚽', '🎁', '🍩']), bad = shuffle(['🧦', '🥦', '🪨', '🧻', '🦷', '🧽']).slice(0, 5);
+        const items = shuffle([good, ...bad]);
+        st.innerHTML = `<div style="font-size:20px;font-weight:800">Toca ${good}</div><div class="lz-grid" style="grid-template-columns:repeat(3,76px)">${items.map(e => `<button class="lz-btn" style="font-size:38px" data-e="${e}">${e}</button>`).join('')}</div>`;
+        st.onclick = e => { const b = e.target.closest('[data-e]'); if (b) fin(b.dataset.e === good); };
+      } },
+    { cmd: '¡No toques!', def: true, run(st, T, fin) {
+        st.innerHTML = `<button class="lz-btn" style="width:170px;height:170px;border-radius:50%;background:#e04848;font-size:26px">PULSA<br>AQUÍ</button><div class="muted" style="font-size:14px">(o no…)</div>`;
+        st.onpointerdown = () => fin(false);
+      } },
+    { cmd: '¡Cuenta!', run(st, T, fin) {
+        const n = 3 + rnd(5), e = pick(['🦆', '🐑', '🐟', '🚗']);
+        st.innerHTML = '';
+        const show = T * 0.55, step = show / n;
+        (async () => {
+          for (let i = 0; i < n; i++) {
+            const s = document.createElement('div'); s.className = 'lz-abs'; s.textContent = e;
+            s.style.left = (10 + rnd(70)) + '%'; s.style.top = (10 + rnd(60)) + '%'; st.appendChild(s);
+            await wait(step); s.remove(); if (st.dataset.done) return;
+          }
+          const opts = shuffle([n, n + 1, n - 1]);
+          st.innerHTML = `<div style="font-size:20px;font-weight:800">¿Cuántos ${e}?</div><div class="lz-grid" style="grid-template-columns:repeat(3,76px)">${opts.map(o => `<button class="lz-btn" data-n="${o}">${o}</button>`).join('')}</div>`;
+          st.onclick = ev => { const b = ev.target.closest('[data-n]'); if (b) fin(+b.dataset.n === n); };
+        })();
+      } },
+    { cmd: '¡Color de la tinta!', run(st, T, fin) {
+        const C = [['ROJO', '#ef4444'], ['AZUL', '#3b82f6'], ['VERDE', '#22c55e'], ['AMARILLO', '#facc15']];
+        const word = pick(C), ink = pick(C.filter(c => c !== word)), opts = shuffle([ink, word, pick(C.filter(c => c !== word && c !== ink))]);
+        st.innerHTML = `<div style="font-size:52px;font-weight:900;color:${ink[1]}">${word[0]}</div><div class="lz-grid" style="grid-template-columns:repeat(3,90px)">${opts.map(o => `<button class="lz-btn" style="font-size:15px;min-width:90px" data-c="${o[0]}">${o[0]}</button>`).join('')}</div>`;
+        st.onclick = e => { const b = e.target.closest('[data-c]'); if (b) fin(b.dataset.c === ink[0]); };
+      } },
+    { cmd: '¡Desliza!', run(st, T, fin) {
+        const D = [['⬅️', -1, 0], ['➡️', 1, 0], ['⬆️', 0, -1], ['⬇️', 0, 1]], d = pick(D);
+        st.innerHTML = `<div style="font-size:110px">${d[0]}</div><div class="muted" style="font-size:14px">Desliza el dedo hacia ahí</div>`;
+        let x0 = null, y0 = null;
+        st.onpointerdown = e => { x0 = e.clientX; y0 = e.clientY; };
+        st.onpointerup = e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0;
+          if (Math.hypot(dx, dy) < 30) return; const h = Math.abs(dx) > Math.abs(dy);
+          fin(h ? Math.sign(dx) === d[1] && d[2] === 0 : Math.sign(dy) === d[2] && d[1] === 0); };
+      } },
+    { cmd: '¡Atrapa!', run(st, T, fin) {
+        st.innerHTML = `<div style="position:relative;width:86%;height:90px;background:#16324a;border-radius:14px;overflow:hidden">
+          <div style="position:absolute;left:42%;width:16%;top:0;bottom:0;border:3px dashed #eceef1;border-radius:10px"></div>
+          <div class="fish" style="position:absolute;top:22px;font-size:42px;line-height:1">🐟</div></div>
+          <button class="lz-btn" style="width:70%;background:#f2c230;color:#111">¡RED!</button>`;
+        const fish = st.querySelector('.fish'), lane = fish.parentElement; let t0 = performance.now(), raf;
+        const per = Math.max(700, T * 0.45);
+        const pos = () => { const p = ((performance.now() - t0) / per) % 2; return p < 1 ? p : 2 - p; };
+        const loop = () => { fish.style.left = `calc(${pos() * 100}% - ${pos() * 42}px)`; raf = requestAnimationFrame(loop); }; loop();
+        st.querySelector('.lz-btn').onpointerdown = () => { cancelAnimationFrame(raf);
+          const W = lane.clientWidth, c = pos() * (W - 42) + 21; fin(c > W * 0.42 && c < W * 0.58); };
+        st.dataset.raf = 1; st._stop = () => cancelAnimationFrame(raf);
+      } },
+    { cmd: '¡Explota!', run(st, T, fin) {
+        let left = 5; st.innerHTML = '';
+        for (let i = 0; i < 5; i++) { const b = document.createElement('button'); b.className = 'lz-abs'; b.textContent = '🫧';
+          b.style.left = (5 + rnd(75)) + '%'; b.style.top = (5 + rnd(70)) + '%';
+          b.onpointerdown = () => { b.remove(); if (--left === 0) fin(true); }; st.appendChild(b); }
+      } },
+    { cmd: '¡Suma!', run(st, T, fin) {
+        const a = 2 + rnd(15), b = 2 + rnd(15), r = a + b, opts = shuffle([r, r + 1 + rnd(3), r - 1 - rnd(3)]);
+        st.innerHTML = `<div style="font-size:52px;font-weight:900">${a} + ${b}</div><div class="lz-grid" style="grid-template-columns:repeat(3,80px)">${opts.map(o => `<button class="lz-btn" data-n="${o}">${o}</button>`).join('')}</div>`;
+        st.onclick = e => { const x = e.target.closest('[data-n]'); if (x) fin(+x.dataset.n === r); };
+      } },
+    { cmd: '¡Machaca!', run(st, T, fin) {
+        let n = 8; st.innerHTML = `<button class="lz-btn" style="width:160px;height:160px;border-radius:50%;background:#3b82f6;font-size:46px">${n}</button>`;
+        const b = st.querySelector('button'); b.onpointerdown = () => { n--; b.textContent = n; if (n === 0) fin(true); };
+      } },
+    { cmd: '¡Encuentra!', run(st, T, fin) {
+        const P = pick([['😀', '😃'], ['🍎', '🍅'], ['🐶', '🐱'], ['⚽', '🏀'], ['🌕', '🌝'], ['🔵', '🟣']]), k = rnd(16);
+        st.innerHTML = `<div style="font-size:16px;font-weight:800">Toca el diferente</div><div class="lz-grid" style="grid-template-columns:repeat(4,58px)">${Array.from({ length: 16 }, (_, i) => `<button class="lz-btn" style="min-width:58px;min-height:58px;font-size:30px" data-i="${i}">${i === k ? P[1] : P[0]}</button>`).join('')}</div>`;
+        st.onclick = e => { const b = e.target.closest('[data-i]'); if (b) fin(+b.dataset.i === k); };
+      } },
+    { cmd: '¡El mayor!', run(st, T, fin) {
+        const ns = shuffle(Array.from({ length: 30 }, (_, i) => i + 1)).slice(0, 4), max = Math.max(...ns);
+        st.innerHTML = `<div class="lz-grid" style="grid-template-columns:repeat(2,96px)">${ns.map(n => `<button class="lz-btn" style="min-height:96px;font-size:34px" data-n="${n}">${n}</button>`).join('')}</div>`;
+        st.onclick = e => { const b = e.target.closest('[data-n]'); if (b) fin(+b.dataset.n === max); };
+      } },
+    { cmd: '¡Recuerda!', run(st, T, fin) {
+        const pool = shuffle(['🍔', '🚲', '🎸', '🐙', '🌵', '🧀', '🚀', '🦒', '🍄', '⏰']), show = pool[0];
+        st.innerHTML = `<div style="font-size:110px">${show}</div>`;
+        setTimeout(() => { if (st.dataset.done) return;
+          const opts = shuffle(pool.slice(0, 4));
+          st.innerHTML = `<div style="font-size:20px;font-weight:800">¿Cuál era?</div><div class="lz-grid" style="grid-template-columns:repeat(4,68px)">${opts.map(o => `<button class="lz-btn" style="min-width:68px;min-height:68px;font-size:34px" data-e="${o}">${o}</button>`).join('')}</div>`;
+          st.onclick = e => { const b = e.target.closest('[data-e]'); if (b) fin(b.dataset.e === show); };
+        }, Math.min(900, T * 0.3));
+      } },
+    { cmd: '¡En orden!', run(st, T, fin) {
+        let next = 1; const pos = shuffle([1, 2, 3, 4]);
+        st.innerHTML = `<div class="lz-grid" style="grid-template-columns:repeat(2,96px)">${pos.map(n => `<button class="lz-btn" style="min-height:96px;font-size:34px" data-n="${n}">${n}</button>`).join('')}</div><div class="muted" style="font-size:14px">1 → 2 → 3 → 4</div>`;
+        st.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return;
+          if (+b.dataset.n !== next) { fin(false); return; } b.style.visibility = 'hidden'; if (++next > 4) fin(true); };
+      } },
+    { cmd: '¡Mantén y suelta!', run(st, T, fin) {
+        const lo = 55 + rnd(20), hi = lo + 14;
+        st.innerHTML = `<div style="position:relative;width:80%;height:26px;background:#2b2f36;border-radius:13px;overflow:hidden">
+          <div style="position:absolute;left:${lo}%;width:${hi - lo}%;top:0;bottom:0;background:#2fbf71"></div><div class="fill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:#f2c230;opacity:.9"></div></div>
+          <button class="lz-btn" style="width:150px;height:150px;border-radius:50%;background:#f2c230;color:#111;font-size:18px">MANTÉN</button><div class="muted" style="font-size:14px">Suelta en la zona verde</div>`;
+        const fill = st.querySelector('.fill'), btn = st.querySelector('button'); let t0 = 0, raf, v = 0;
+        const fillT = Math.max(900, T * 0.5);
+        const loop = () => { v = Math.min(100, (performance.now() - t0) / fillT * 100); fill.style.width = v + '%'; if (v >= 100) { fin(false); return; } raf = requestAnimationFrame(loop); };
+        btn.onpointerdown = e => { if (t0) return; btn.setPointerCapture && btn.setPointerCapture(e.pointerId); t0 = performance.now(); loop(); };
+        btn.onpointerup = btn.onpointercancel = () => { if (!t0) return; cancelAnimationFrame(raf); fin(v >= lo && v <= hi); };
+        st._stop = () => cancelAnimationFrame(raf);
+      } },
+    { cmd: '¡Pilla!', run(st, T, fin) {
+        st.innerHTML = `<button class="lz-abs" style="font-size:52px;transition:left .25s,top .25s">🪰</button>`;
+        const f = st.querySelector('button'); const mv = () => { f.style.left = (5 + rnd(75)) + '%'; f.style.top = (5 + rnd(70)) + '%'; }; mv();
+        const iv = setInterval(mv, Math.max(380, T * 0.18)); st._stop = () => clearInterval(iv);
+        f.onpointerdown = e => { e.stopPropagation(); fin(true); };
+      } },
+  ];
+
+  // «Bolsa»: salen todos antes de repetir, y nunca el mismo dos veces seguidas
+  let bag = [], last = -1;
+  while (lives > 0 && score < 60) {   // tope: 60 seguidos ya es de leyenda
+    if (!bag.length) { bag = shuffle(GAMES.map((_, i) => i)); if (bag[0] === last) bag.push(bag.shift()); }
+    const gi = bag.shift(); last = gi;
+    const G = GAMES[gi], T = Math.max(1700, 4200 * speed) * (G.cmd === '¡Cuenta!' ? 1.4 : 1);
+    // orden en grande
+    box.innerHTML = css + top() + `<div class="lz-stage"><div class="lz-cmd">${G.cmd}</div></div>`;
+    await wait(Math.max(450, 800 * speed));
+    box.innerHTML = css + top() + `<div class="lz-stage"></div><div class="lz-bar" style="width:100%"></div>`;
+    const st = box.querySelector('.lz-stage'), bar = box.querySelector('.lz-bar');
+    const ok = await new Promise(res => {
+      let done = false; const t0 = performance.now();
+      const fin = v => { if (done) return; done = true; st.dataset.done = 1; st.onclick = st.onpointerdown = st.onpointerup = null; st._stop && st._stop(); cancelAnimationFrame(bt); res(v); };
+      let bt; const tick = () => { const p = 1 - (performance.now() - t0) / T; bar.style.width = Math.max(0, p * 100) + '%'; if (p <= 0) fin(!!G.def); else bt = requestAnimationFrame(tick); }; tick();
+      G.run(st, T, fin);
+    });
+    if (ok) score++; else lives--;
+    if (ok && score % 5 === 0) speed *= 0.85;
+    box.innerHTML = css + top() + `<div class="lz-stage"><div class="lz-cmd" style="color:${ok ? '#2fbf71' : '#ef4444'}">${ok ? '¡Bien!' : '¡Fallo!'}</div>${ok && score % 5 === 0 ? '<div style="font-weight:800">⚡ ¡Más rápido!</div>' : ''}</div>`;
+    await wait(650);
+  }
+  box.style.touchAction = ''; box.style.padding = '';
+  box.innerHTML = `<div class="gbig">${score}</div><div class="muted">${score >= 60 ? '¡Leyenda! Has llegado al máximo' : 'microjuegos superados'}</div>`;
+  await wait(1200);
+  return { score };
+}
 const RUN = {
+  locura: runLocura,
   async mayoria(box) {
     const rounds = mayoriaRounds(today()); let raw = '';
     for (let r = 0; r < 5; r++) {
@@ -2304,7 +2475,7 @@ async function evGo(k) {
   } else if (k === 'juegos') {
     const votes = validVotes().some(v => v.date === t);
     if (!await askConfirm(votes ? 'Hoy ya hay votos: si lanzas un minijuego, los votos de hoy dejan de contar. ¿Seguir?' : '¿Cambiar las preguntas de hoy por un minijuego al azar?')) return;
-    const g = GAME_IDS2[Math.floor(Math.random() * GAME_IDS2.length)];
+    const g = GAME_IDS3[Math.floor(Math.random() * GAME_IDS3.length)];
     await store.setSettings({ evDay: { ...(state.settings.evDay || {}), [t]: 'game:' + g } });
     say(`🎮 ¡Sorpresa! Hoy toca minijuego: ${GAMES[g].e} ${GAMES[g].n}. Un solo intento.`);
   } else if (k === 'invertido') {
