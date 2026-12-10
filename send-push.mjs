@@ -100,18 +100,36 @@ const GS = {};   // ajustes de cada grupo (se cargan abajo)
 const EV_DEF = { joker: false, cartas: true, juegos: true, invertido: true, lobo: false };
 function autoOn(S, k, d) { let on = EV_DEF[k]; for (const [f, v] of ((S || {}).evLog || {})[k] || []) if (f <= d) on = v; return on; }
 function gameOf(g, day) {
-  const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o.startsWith('game:') ? o.slice(5) : null;
+  const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o.startsWith('game:') ? o.slice(5).split('+')[0] : null;
   return autoOn(GS[g], 'juegos', day) ? baseGame(g, day) : null;
 }
 const isInverted = (g, day) => { const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o === 'inv';
   return day >= EPOCH && !gameOf(g, day) && autoOn(GS[g], 'invertido', day) && hash(g + '|inv|' + day) % 6 === 0; };
 // Cuánto ha hecho cada usuario hoy: votos (0-3) o, en día de minijuego, 3 si ya ha jugado
-async function doneByVoter(group) {
-  if (!gameOf(group, date)) return votesByVoter(group);
-  const reset = +((await db.doc(`groups/${group}`).get()).data()?.resetPreguntasAt || 0);
-  const snap = await db.collection(`groups/${group}/scores`).where('date', '==', date).get();
-  const n = {}; snap.forEach(d => { const v = d.data(); if ((v.at || 0) >= reset) n[v.uid] = 3; });
-  return n;
+// Días de minijuego desde el 11/12/2026: 3 preguntas + 2 minijuegos (igual que en la app)
+const COMBO_FROM = '2026-12-11';
+function gamesOf(g, day) {
+  const g1 = gameOf(g, day); if (!g1) return [];
+  if (day < COMBO_FROM) return [g1];
+  const o = ((GS[g] || {}).evDay || {})[day]; if (o && o.startsWith('game:') && o.includes('+')) return o.slice(5).split('+').slice(0, 2);
+  const L = GAME_IDS3.filter(x => x !== g1); return [g1, L[hash(g + '|g2|' + day) % L.length]];
+}
+const hasQuestions = (g, day) => !gameOf(g, day) || day >= COMBO_FROM;
+// Qué le falta a cada móvil hoy: { votes, played: {juego: true}, done: {juego: true si terminó} }
+async function statusByVoter(group) {
+  const reset = +((await db.doc(`groups/${group}`).get()).data()?.resetPreguntasAt || 0), st = {};
+  const S = u => (st[u] = st[u] || { votes: 0, played: {}, done: {} });
+  (await db.collection(`groups/${group}/votes`).where('date', '==', date).get()).forEach(d => { const v = d.data(); if ((v.at || 0) >= reset) S(v.voter).votes++; });
+  (await db.collection(`groups/${group}/scores`).where('date', '==', date).get()).forEach(d => { const v = d.data(); if ((v.at || 0) < reset) return;
+    const gm = v.game || gameOf(group, date); S(v.uid).played[gm] = true; if (typeof v.score === 'number') S(v.uid).done[gm] = true; });
+  return st;
+}
+// Para un grupo de móviles de la misma persona: preguntas que le faltan y juegos sin jugar
+function pending(group, st, ids) {
+  const xs = ids.map(u => st[u] || { votes: 0, played: {}, done: {} });
+  const q = hasQuestions(group, date) ? 3 - Math.min(3, Math.max(0, ...xs.map(x => x.votes))) : 0;
+  const games = gamesOf(group, date).filter(gm => !xs.some(x => x.played[gm]));
+  return { q, games, left: q + games.length };
 }
 async function votesByVoter(group) {
   const reset = +((await db.doc(`groups/${group}`).get()).data()?.resetPreguntasAt || 0);
@@ -136,14 +154,15 @@ async function send(s, payload, ttl) {
 if (modes.has('morning')) {
   // Las preguntas abren a las 8:00; a las 10:00 solo se avisa a quien aún no ha votado las 3
   if (await claim('morning')) {
-    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await doneByVoter(g)])));
+    const sts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await statusByVoter(g)])));
     await Promise.all(subs.map(s => {
-      const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
-      if (!left) { skipped++; return; }
+      const p = pending(s.group, sts[s.group] || {}, [s.uid]);
+      if (!p.left) { skipped++; return; }
+      const gs = gamesOf(s.group, date).map(gm => GAME_NAMES[gm]).join(' y ');
       return send(s, { title: 'BLACK LIST',
-        body: gameOf(s.group, date) ? `🎮 ¡Hoy toca minijuego: ${GAME_NAMES[gameOf(s.group, date)]}! Un solo intento.`
-          : left === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
-          : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar hoy.`,
+        body: gs ? (hasQuestions(s.group, date) ? `🎮 Hoy: 3 preguntas + minijuegos (${gs}). Un solo intento cada uno.` : `🎮 ¡Hoy toca minijuego: ${gs}! Un solo intento.`)
+          : p.q === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
+          : `Te ${p.q === 1 ? 'queda 1 pregunta' : `quedan ${p.q} preguntas`} por votar hoy.`,
         url: './#hoy' }, 60 * 60 * 8);
     }));
   } else console.log('El aviso de la mañana ya se envió hoy.');
@@ -151,13 +170,13 @@ if (modes.has('morning')) {
 
 if (modes.has('reminder')) {
   if (await claim('reminder')) {
-    const counts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await doneByVoter(g)])));
+    const sts = Object.fromEntries(await Promise.all(groups.map(async g => [g, await statusByVoter(g)])));
     await Promise.all(subs.map(s => {
-      const left = 3 - Math.min(3, (counts[s.group] || {})[s.uid] || 0);
-      if (!left) { skipped++; return; }
+      const p = pending(s.group, sts[s.group] || {}, [s.uid]);
+      if (!p.left) { skipped++; return; }
+      const parts = [p.q ? (p.q === 1 ? '1 pregunta' : `${p.q} preguntas`) : '', p.games.length ? `el minijuego ${p.games.map(gm => GAME_NAMES[gm]).join(' y ')}` : ''].filter(Boolean);
       return send(s, { title: 'BLACK LIST · última media hora',
-        body: gameOf(s.group, date) ? 'Te falta jugar el minijuego de hoy. Si no juegas, +3. Los resultados salen a las 20:00.'
-          : `Te ${left === 1 ? 'queda 1 pregunta' : `quedan ${left} preguntas`} por votar. Si no votas, +3. Los resultados salen a las 20:00.`,
+        body: `Te falta: ${parts.join(' y ')}. Cada cosa sin hacer, +3. Los resultados salen a las 20:00.`,
         url: './#hoy' }, 300);
     }));
   } else console.log('El recordatorio ya se envió hoy.');
@@ -172,21 +191,28 @@ if (modes.has('results')) {
       const k = (v.name || d.id).trim().toLowerCase(); (by[k] = by[k] || []).push(d.id); names[d.id] = v.name;
     });
     const members = Object.values(by);
-    const counts = await doneByVoter(g);
-    const done = members.filter(ids => ids.some(m => (counts[m] || 0) >= 3)).length;
+    const st = await statusByVoter(g);
+    const done = members.filter(ids => !pending(g, st, ids).left).length;
     const all = members.length > 0 && done === members.length;
     const closed = all || now.secs >= H(20);
-    // Congela quién no ha votado / jugado (+3 en Preguntas). Solo se escribe una vez por día.
+    // Congela quién no ha votado / jugado (+3 en Preguntas por cada cosa). Solo se escribe una vez por día.
     if (closed && date >= '2026-12-10') {
       const aref = db.doc(`groups/${g}/absent/${date}`);
-      let ok = counts;   // en minijuego, dejarlo a medias (score null) cuenta como no jugado
-      if (gameOf(g, date)) { ok = {}; (await db.collection(`groups/${g}/scores`).where('date', '==', date).get()).forEach(d => { const v = d.data(); if (typeof v.score === 'number') ok[v.uid] = 3; }); }
-      if (!(await aref.get()).exists) await aref.set({ names: members.filter(ids => !ids.some(m => (ok[m] || 0) >= 3)).map(ids => names[ids[0]]).filter(Boolean), at: Date.now() });
+      if (!(await aref.get()).exists) {
+        const nm = ids => names[ids[0]];
+        const voted = ids => ids.some(u => ((st[u] || {}).votes || 0) >= 3);
+        const fin = (ids, gm) => ids.some(u => ((st[u] || {}).done || {})[gm]);   // a medias = no jugado
+        const games = {}; for (const gm of gamesOf(g, date)) games[gm] = members.filter(ids => !fin(ids, gm)).map(nm).filter(Boolean);
+        const qNames = hasQuestions(g, date) ? members.filter(ids => !voted(ids)).map(nm).filter(Boolean) : [];
+        // días antiguos de un solo juego: formato viejo (solo names)
+        await aref.set(date < COMBO_FROM ? { names: gameOf(g, date) ? games[gameOf(g, date)] : qNames, at: Date.now() } : { names: qNames, games, at: Date.now() });
+      }
     }
-    console.log(`Grupo ${g}: han votado ${done}/${members.length}${closed ? ' → resultados' : ''}`);
+    console.log(`Grupo ${g}: han terminado ${done}/${members.length}${closed ? ' → resultados' : ''}`);
     if (!closed || !(await claim(`results_${g}`))) continue;
     const gm = gameOf(g, date), inv = isInverted(g, date);
-    const body = gm ? `🎮 ${all && now.secs < H(20) ? '¡Ya han jugado todos! ' : ''}Ya están los resultados de ${GAME_NAMES[gm]}.`
+    const body = gm && hasQuestions(g, date) ? `${all && now.secs < H(20) ? '¡Ya han terminado todos! ' : ''}Ya están los resultados de hoy: preguntas y minijuegos.`
+      : gm ? `🎮 ${all && now.secs < H(20) ? '¡Ya han jugado todos! ' : ''}Ya están los resultados de ${GAME_NAMES[gm]}.`
       : inv ? '🔄 ¡Sorpresa: día invertido! Los menos votados se llevan los puntos. Mira los resultados.'
       : all && now.secs < H(20) ? '¡Ya han votado todos! Ya están los resultados de hoy.' : 'Ya están los resultados de hoy.';
     await Promise.all(subs.filter(s => s.group === g).map(s =>
@@ -353,6 +379,45 @@ async function notifyPending(g) {
     }
   }
 }
+// ---------- 🕹️ Arcade semanal (igual que en la app) ----------
+const ARCADE_FROM = '2026-12-07', ARC_IDS = ['bloques', 'serpiente', 'saltador', 'torre'];
+const ARC_NAMES = { bloques: '🧱 Bloques', serpiente: '🐍 Serpiente', saltador: '🐤 Saltador', torre: '🏗️ Torre' };
+const weekOf = ds => { const d = new Date(ds + 'T12:00:00Z'); return addDays(ds, -((d.getUTCDay() + 6) % 7)); };
+function arcadeGameOf(g, wk) {
+  const k = Math.round((new Date(wk + 'T12:00:00Z') - new Date(ARCADE_FROM + 'T12:00:00Z')) / (7 * 864e5));
+  return arcadeOrder(g, Math.floor(k / 4))[k % 4];
+}
+function arcadeOrder(g, blk) {   // cada 4 semanas salen los 4 juegos, en orden al azar y sin repetir en el cambio de bloque
+  const o = [...ARC_IDS].sort((a, b) => hash(g + '|arcblk|' + blk + '|' + a) - hash(g + '|arcblk|' + blk + '|' + b));
+  if (blk > 0) { const p = arcadeOrder(g, blk - 1); if (o[0] === p[3]) o.push(o.shift()); }
+  return o;
+}
+async function onceEver(key) {   // a diferencia de claim(), no se repite al día siguiente
+  const ref = db.doc('meta/arcade');
+  return db.runTransaction(async tx => { const d = (await tx.get(ref)).data() || {}; if (d[key]) return false; tx.set(ref, { [key]: Date.now() }, { merge: true }); return true; });
+}
+async function arcade(g) {
+  const wk = weekOf(date); if (wk < ARCADE_FROM) return;
+  const closeMs = madridToUTC(addDays(wk, 6), 20, 0), nowMs = Date.now(), msgs = db.collection(`groups/${g}/messages`);
+  // nueva semana: se anuncia el juego (la primera semana, en cuanto se suba esto)
+  if (nowMs < closeMs && now.secs >= H(9) && await onceEver(`start_${g}_${wk}`)) {
+    await msgs.add({ text: `@todos 🕹️ Arcade de la semana: ${ARC_NAMES[arcadeGameOf(g, wk)]}. Juega todas las veces que quieras (Eventos). El récord del domingo a las 20:00 gana y elige premio.`, by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
+    console.log(`Grupo ${g}: arcade ${wk} anunciado`);
+  }
+  // domingo 20:00: campeón
+  if (nowMs >= closeMs && await onceEver(`end_${g}_${wk}`)) {
+    const by = {};
+    (await db.collection(`groups/${g}/arcade`).where('week', '==', wk).get()).forEach(d => { const v = d.data(); if (typeof v.best !== 'number' || (v.at || 0) > closeMs) return;
+      const k = (v.name || '').trim().toLowerCase(); if (!k) return; if (!by[k] || v.best > by[k].best || (v.best === by[k].best && v.at < by[k].at)) by[k] = v; });
+    const rk = Object.values(by).sort((a, b) => b.best - a.best || a.at - b.at);
+    if (!rk.length) { await msgs.add({ text: `@todos 🕹️ Fin del Arcade de la semana: nadie ha jugado. ¡El lunes, juego nuevo!`, by: 'BLACK LIST', byUid: 'sistema', at: nowMs }); return; }
+    const c = rk[0];
+    await msgs.add({ text: `@todos 🏆 Fin del Arcade (${ARC_NAMES[arcadeGameOf(g, wk)]}): gana @${c.name} con ${c.best} puntos${rk[1] ? `, por delante de ${rk[1].name} (${rk[1].best})` : ''}. Ahora elige su premio… 🎁`, by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
+    const mem = (await db.collection(`groups/${g}/members`).get()).docs.filter(d => (d.data().name || '').trim().toLowerCase() === c.name.trim().toLowerCase()).map(d => d.id);
+    await Promise.all(subs.filter(s => s.group === g && mem.includes(s.uid)).map(s => send(s, { title: '🏆 ¡Has ganado el Arcade!', body: 'Entra y elige tu premio: bajarte puntos, castigar a alguien o una carta del destino.', url: './#eventos' }, 864e2 * 2)));
+    console.log(`Grupo ${g}: arcade ${wk} cerrado, gana ${c.name}`);
+  }
+}
 if (modes.has('results') || modes.has('card') || modes.has('joker')) {
   const allGroups = (await db.collection('groups').get()).docs.map(d => d.id);
   for (const g of allGroups) {
@@ -360,6 +425,7 @@ if (modes.has('results') || modes.has('card') || modes.has('joker')) {
     if (!modes.has('card')) { try { await maybeRotateJoker(g, modes.has('joker')); } catch (e) { console.error('joker', g, e.message); } }
     try { await notifyPending(g); } catch (e) { console.error('avisos', g, e.message); }
     if (!modes.has('card') && !modes.has('joker')) { try { await lobo(g); } catch (e) { console.error('lobo', g, e.message); } }
+    if (!modes.has('card') && !modes.has('joker')) { try { await arcade(g); } catch (e) { console.error('arcade', g, e.message); } }
   }
 }
 

@@ -116,7 +116,10 @@ service cloud.firestore {
           && request.time.toMillis() < resource.data.expiresAt
           && request.resource.data.used == true
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt', 'usedBy', 'usedDate', 'targetPersonId']));
-        allow create, delete: if isOwner(g);
+        allow create: if isOwner(g) || (signed() && request.resource.data.prizeWeek is string
+          && request.auth.uid in request.resource.data.toUids && request.resource.data.used == false
+          && get(/databases/$(database)/documents/groups/$(g)/arcadePrize/$(request.resource.data.prizeWeek)).data.uid == request.auth.uid);
+        allow delete: if isOwner(g);
       }
 
       // Minijuegos: 1 intento. Se crea al empezar (score null) y solo se puede poner la puntuación una vez
@@ -179,6 +182,19 @@ service cloud.firestore {
       match /absent/{date} {
         allow read: if signed();
         allow write: if isOwner(g);
+      }
+
+      // 🕹️ Arcade semanal: cada uno guarda su récord; el campeón elige premio una vez por semana
+      match /arcade/{aid} {
+        allow read: if signed();
+        allow create, update: if signed() && request.resource.data.uid == request.auth.uid
+          && aid.matches('.*_' + request.auth.uid) && request.resource.data.best is number && request.resource.data.week is string;
+        allow delete: if isOwner(g);
+      }
+      match /arcadePrize/{wk} {
+        allow read: if signed();
+        allow create: if signed() && request.resource.data.uid == request.auth.uid && request.resource.data.week == wk;
+        allow delete: if isOwner(g);
       }
 
       // Usuarios que votan: cada uno se registra a sí mismo; solo el máster puede quitar dispositivos
