@@ -894,13 +894,17 @@ function dayParts(date) {
   for (const g of gamesOf(date)) parts.push({ g, rows: gameTally(date, g) });
   return parts;
 }
-// Puntos totales del día (preguntas + minijuegos), de más a menos
+// Día de preguntas + minijuego: se suman los dos repartos (la «nota mala» del día) y se da UN solo 5-4-3-2-1.
+// Empate: va delante quien tiene más puntos de preguntas (más votado); si sigue igual, comparten puesto.
 function dayTally(date) {
   const parts = dayParts(date); if (parts.length === 1) return parts[0].rows;
-  const t = {}; for (const p of parts) for (const x of p.rows) t[x.id] = (t[x.id] || 0) + x.pts;
-  const arr = Object.entries(t).map(([id, pts]) => ({ id, pts, n: pts, label: '' })).sort((a, b) => b.pts - a.pts);
-  let rank = 0; arr.forEach((x, i) => { if (i === 0 || x.pts !== arr[i - 1].pts) rank = i; x.rank = rank; });
-  return arr;
+  const q = {}, g = {}, ids = new Set();
+  for (const p of parts) for (const x of p.rows) { (p.g ? g : q)[x.id] = ((p.g ? g : q)[x.id] || 0) + x.pts; ids.add(x.id); }
+  const arr = [...ids].map(id => ({ id, q: q[id] || 0, gm: g[id] || 0, s: (q[id] || 0) + (g[id] || 0) })).sort((a, b) => b.s - a.s || b.q - a.q);
+  let rank = 0;
+  arr.forEach((x, i) => { if (i === 0 || x.s !== arr[i - 1].s || x.q !== arr[i - 1].q) rank = i; x.rank = rank; x.n = x.s;
+    x.pts = rank < AWARDS.length ? AWARDS[rank] : 0; x.label = `preg. ${x.q} + juego ${x.gm}`; });
+  return arr.filter(x => x.pts > 0);
 }
 /* ---------- Quien no vota / no juega: +3 en Preguntas ----------
    La lista de ausentes se congela al cerrar el día (absent/{fecha}); la escribe el servidor al dar los resultados.
@@ -1072,6 +1076,17 @@ function resultsCard(title, date) {
   const rows = r => r.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(pname(x.id))}</span><span><span class="muted">${esc(x.label || '')}</span> · +${x.pts}</span></div>`).join('');
   const lazy = (g, list) => list.length ? `<p style="margin:8px 0 0;font-size:14px">😴 ${g ? 'No jugaron' : 'No votaron'}: <b>${list.map(esc).join(', ')}</b> · +${ABSENT_PTS} cada uno</p>` : '';
   let html = `<div class="card"><h3>${title}</h3>` + (jokerActsOn(date).length ? '<p class="muted" style="margin:0 0 8px">🃏 El Joker ha actuado hoy… ¿quién habrá sido?</p>' : '');
+  if (parts.length > 1) {   // un solo reparto con preguntas + juego; el detalle, plegado
+    const tot = dayTally(date);
+    html += `<p class="muted" style="margin:0 0 6px;font-size:13px">Se suman los puntos de las preguntas y del minijuego, y se reparte un solo 5-4-3-2-1.</p>` +
+      (tot.length ? rows(tot) : '<p class="muted">Nadie suma hoy.</p>') + lazy(null, ab.filter(a => !a.g).map(a => a.name)) +
+      parts.filter(p => p.g).map(p => lazy(p.g, ab.filter(a => a.g === p.g).map(a => a.name))).join('') +
+      `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:14px;font-weight:700">Ver detalle</summary>` +
+      parts.map(p => `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><div style="font-weight:800;margin:0 0 4px">${p.g ? `🎮 ${GAMES[p.g].e} ${esc(GAMES[p.g].n)} <span class="muted" style="font-weight:400;font-size:13px">(los 5 peores)</span>` : '❓ Preguntas'}</div>` +
+        (p.rows.length ? p.rows.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(pname(x.id))}</span><span class="muted">${esc(x.label || '')} · ${x.pts}</span></div>`).join('') : `<p class="muted">${p.g ? 'Nadie jugó.' : 'Nadie votó.'}</p>`) + `</div>`).join('') +
+      `</details>`;
+    return html + `</div>`;
+  }
   parts.forEach((p, i) => {
     const sub = p.g ? `🎮 ${GAMES[p.g].e} ${esc(GAMES[p.g].n)}` : p.inv ? `🔄 ¡Día invertido! <button class="qhelp" data-help="invertido" aria-label="Qué es el día invertido" style="margin-left:6px">?</button>` : (parts.length > 1 ? '❓ Preguntas' : '');
     const note = p.inv ? 'Sorpresa: hoy los MENOS votados se llevan los puntos.' : p.g ? 'Los puntos son para los 5 peores.' : '';
