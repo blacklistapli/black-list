@@ -98,6 +98,20 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .mhead{font-size:12px;color:var(--mut);margin:0 4px 3px;display:flex;gap:8px;align-items:center}
 .mhead b{color:var(--txt)}
 .ment{color:var(--horia);font-weight:800}
+.bubble{cursor:pointer}
+.quote{display:block;border-left:3px solid var(--horia);background:#0003;border-radius:6px;padding:4px 8px;margin:0 0 6px;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.quote b{color:var(--txt)}
+.mreacts{display:flex;flex-wrap:wrap;gap:4px;margin:3px 4px 0}
+.mreacts button{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:12px;padding:1px 7px;font:inherit;font-size:13px;cursor:pointer}
+.mreacts button.on{border-color:var(--horia);background:#3a331a}
+.mact{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 2px;padding:6px;background:var(--card2);border:1px solid var(--line);border-radius:16px}
+.mact button{border:0;background:none;font-size:24px;padding:4px 6px;cursor:pointer;color:var(--txt)}
+.mact .txt{font-size:14px;font-weight:700;border-left:1px solid var(--line);padding-left:10px}
+.mwho{font-size:12px;color:var(--mut);margin:0 6px 4px}
+.msg.flash .bubble{animation:flash 1.2s}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--horia)}100%{box-shadow:none}}
+.replybar{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border-left:3px solid var(--horia);background:var(--card);border-radius:8px;font-size:13px}
+.replybar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mut)}
 .chatbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 .chatbar .row{align-items:flex-end}
 .chatbar textarea{min-height:44px;max-height:120px;padding:10px 12px;border-radius:22px;resize:none}
@@ -262,6 +276,7 @@ details.sec>div{padding:0 0 14px}
 <div class="chatbar" id="chatbar" hidden>
   <div class="sugg" id="chatSugg" hidden></div>
   <div class="spanel" id="stkPanel" hidden></div>
+  <div class="replybar" id="replyBar" hidden><span id="replyTxt"></span><button class="linkbtn" id="replyX" aria-label="Cancelar respuesta">✕</button></div>
   <input type="file" id="stkFile" accept="image/*" multiple hidden>
   <div class="row"><button class="btn stkbtn" id="stkToggle" aria-label="Stickers">🙂</button><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Mensaje · @ para mencionar"></textarea><button class="btn pri send" id="chatSend" aria-label="Enviar">➤</button></div>
 </div>
@@ -558,7 +573,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, absent: {}, arcade: {}, arcadePrize: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
+const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, msgReacts: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, absent: {}, arcade: {}, arcadePrize: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -640,7 +655,7 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
-    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'absent', 'arcade', 'arcadePrize', 'lobo', 'loboActs', 'loboChat']) {
+    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'absent', 'msgReacts', 'arcade', 'arcadePrize', 'lobo', 'loboActs', 'loboChat']) {
       fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
         const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
       }, err => console.error(coll, err));
@@ -1924,14 +1939,24 @@ function renderChat() {
   for (const m of msgs) {
     const dl = dayLabel(m.at); if (dl !== lastDay) { html += `<div class="daysep">${esc(dl)}</div>`; lastDay = dl; }
     const mine = m.byUid === store.voter; const f = fmtMsg(m.text || '');
+    const forMe = f.forMe || (m.replyTo && m.replyTo.byUid === store.voter);
     const st = m.sticker ? state.stickers[m.sticker] : null;
+    const quote = m.replyTo ? `<span class="quote" data-goto="${esc(m.replyTo.id)}">↩️ <b>${esc(m.replyTo.by || '¿?')}</b>: ${esc(m.replyTo.text || '')}</span>` : '';
     const content = m.sticker
-      ? (st ? `<img class="stk" src="${esc(st.data)}" alt="sticker" loading="lazy">` : `<div class="bubble muted">(sticker borrado)</div>`)
-      : `<div class="bubble">${f.html}</div>`;
+      ? (quote ? `<div class="bubble" data-msel="${esc(m.id)}">${quote}</div>` : '') + (st ? `<img class="stk" src="${esc(st.data)}" alt="sticker" loading="lazy" data-msel="${esc(m.id)}">` : `<div class="bubble muted" data-msel="${esc(m.id)}">(sticker borrado)</div>`)
+      : `<div class="bubble" data-msel="${esc(m.id)}">${quote}${f.html}</div>`;
     const hm = new Date(m.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-    html += `<div class="msg ${mine ? 'mine' : ''} ${f.forMe && !mine ? 'forme' : ''}">
-      <div class="mhead">${mine ? '' : `<b>${esc(m.by || '¿?')}</b>`}<span>${hm}</span>${isMaster() ? `<button class="linkbtn" data-delmsg="${esc(m.id)}">Borrar</button>` : ''}</div>
-      ${content}</div>`;
+    const rs = msgReactsOf(m.id), counts = {};
+    for (const r of rs) (counts[r.e] = counts[r.e] || []).push(r);
+    const chips = Object.entries(counts).sort((a, b) => b[1].length - a[1].length).map(([e, list]) =>
+      `<button data-mreact="${esc(m.id)}" data-e="${e}" class="${list.some(r => r.uid === store.voter) ? 'on' : ''}" title="${esc(list.map(r => r.name).join(', '))}">${e} ${list.length}</button>`).join('');
+    const sel = chatSel === m.id;
+    html += `<div class="msg ${mine ? 'mine' : ''} ${forMe && !mine ? 'forme' : ''}" id="m-${esc(m.id)}">
+      <div class="mhead">${mine ? '' : `<b>${esc(m.by || '¿?')}</b>`}<span>${hm}</span></div>
+      ${content}${chips ? `<div class="mreacts">${chips}</div>` : ''}` +
+      (sel ? `<div class="mact">${MSG_EMOJIS.map(e => `<button data-mreact="${esc(m.id)}" data-e="${e}" aria-label="Reaccionar ${e}">${e}</button>`).join('')}
+        <button class="txt" data-mreply="${esc(m.id)}">↩️ Responder</button>${isMaster() ? `<button class="txt" data-delmsg="${esc(m.id)}" style="color:var(--danger)">Borrar</button>` : ''}</div>
+        ${rs.length ? `<div class="mwho">${Object.entries(counts).map(([e, l]) => `${e} ${esc(l.map(r => r.name).join(', '))}`).join(' · ')}</div>` : ''}` : '') + `</div>`;
   }
   box.innerHTML = html;
   if (atBottom) { requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight)); chatStick = false; }
@@ -1944,12 +1969,13 @@ function updateChatBadge() {
   if (!store || view === 'txat') { b.hidden = true; if (store && view === 'txat') ls.set('lb_chat_read', Date.now()); return; }
   const last = ls.get('lb_chat_read', 0);
   const unread = sortedMsgs().filter(m => m.at > last && m.byUid !== store.voter);
-  const ment = unread.some(m => fmtMsg(m.text || '').forMe);
+  const ment = unread.some(m => fmtMsg(m.text || '').forMe || (m.replyTo && m.replyTo.byUid === store.voter));
   b.hidden = !unread.length; b.textContent = ment ? '@' : (unread.length > 99 ? '99+' : unread.length);
 }
 async function sendSticker(id) {
   try {
-    await store.put('messages', uid(), { sticker: id, by: me.name || '', byUid: store.voter, at: Date.now() });
+    await store.put('messages', uid(), { sticker: id, by: me.name || '', byUid: store.voter, at: Date.now(), ...(replyTo ? { replyTo } : {}) });
+    setReply(null);
     $('#stkPanel').hidden = true; chatStick = true; renderChat();
   } catch (e) { console.error(e); toast('No se pudo enviar'); }
 }
@@ -1999,12 +2025,29 @@ $('#stkFile').addEventListener('change', async e => {
   toast(`${ok} sticker${ok === 1 ? '' : 's'} añadido${ok === 1 ? '' : 's'}${bad ? ` · ${bad} no válido${bad === 1 ? '' : 's'}` : ''}`);
 });
 
+const MSG_EMOJIS = ['👍', '😂', '❤️', '😮', '😢', '😡'];
+let chatSel = null, replyTo = null;
+const msgReactsOf = id => Object.values(state.msgReacts).filter(r => r.msgId === id);
+const msgSnippet = m => m.sticker ? '🖼️ Sticker' : (m.text || '').replace(/\s+/g, ' ').slice(0, 80);
+function setReply(m) {
+  replyTo = m ? { id: m.id, by: m.by || '', byUid: m.byUid || '', text: msgSnippet(m) } : null;
+  $('#replyBar').hidden = !replyTo; if (replyTo) { $('#replyTxt').innerHTML = `↩️ Respondiendo a <b>${esc(replyTo.by)}</b>: ${esc(replyTo.text)}`; $('#chatInput').focus(); }
+}
+$('#replyX').addEventListener('click', () => setReply(null));
+async function reactMsg(id, e) {
+  const key = `${id}_${store.voter}`, cur = state.msgReacts[key];
+  try {
+    if (cur && cur.e === e) await store.del('msgReacts', key);   // la misma: se quita
+    else await store.put('msgReacts', key, { msgId: id, uid: store.voter, name: me.name || '', e, at: Date.now() });
+  } catch (err) { console.error(err); toast('No se pudo reaccionar'); }
+}
 async function sendChat() {
   const inp = $('#chatInput'); const text = inp.value.trim();
   if (!text) return;
   $('#chatSend').disabled = true;
   try {
-    await store.put('messages', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now() });
+    await store.put('messages', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now(), ...(replyTo ? { replyTo } : {}) });
+    setReply(null);
     inp.value = ''; inp.style.height = ''; $('#chatSugg').hidden = true; $('#stkPanel').hidden = true; chatStick = true; renderChat();
   } catch (e) { console.error(e); toast('No se pudo enviar'); }
   finally { $('#chatSend').disabled = false; inp.focus(); }
@@ -2032,8 +2075,14 @@ $('#chatSugg').addEventListener('click', e => {
   $('#chatSugg').hidden = true;
 });
 $('#view-txat').addEventListener('click', async e => {
-  const id = e.target.dataset.delmsg; if (!id || !isMaster()) return;
-  if (await askConfirm('¿Borrar este mensaje?')) { await store.del('messages', id); toast('Mensaje borrado'); }
+  const t = e.target.closest('[data-delmsg],[data-mreact],[data-mreply],[data-goto],[data-msel],.ment');
+  if (!t) { if (chatSel) { chatSel = null; renderChat(); } return; }
+  const d = t.dataset;
+  if (d.delmsg) { if (isMaster() && await askConfirm('¿Borrar este mensaje?')) { await store.del('messages', d.delmsg); chatSel = null; toast('Mensaje borrado'); } return; }
+  if (d.mreact) { await reactMsg(d.mreact, d.e); chatSel = null; renderChat(); return; }
+  if (d.mreply) { const m = state.messages[d.mreply]; if (m) setReply({ id: d.mreply, ...m }); chatSel = null; renderChat(); return; }
+  if (d.goto) { const el = document.getElementById('m-' + d.goto); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } else toast('Ese mensaje ya no está'); return; }
+  if (d.msel) { chatSel = chatSel === d.msel ? null : d.msel; renderChat(); }
 });
 
 /* ======================= minijuegos ======================= */

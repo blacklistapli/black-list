@@ -233,11 +233,12 @@ if (modes.has('chat')) {
         const hit = w => { let i = low.indexOf('@' + w); while (i >= 0) { const c = low.charAt(i + 1 + w.length); if (!c || !/[\p{L}\p{N}]/u.test(c)) return true; i = low.indexOf('@' + w, i + 1); } return false; };
         return (myName && hit(myName)) || hit('todos') || hit('all');
       };
-      const ment = fresh.filter(x => typeof x.text === 'string' && mentions(x.text));
+      // una respuesta a un mensaje tuyo cuenta como mención
+      const ment = fresh.filter(x => (typeof x.text === 'string' && mentions(x.text)) || (x.replyTo && x.replyTo.byUid === s.uid));
       const n = fresh.length;
       const who = [...new Set(fresh.map(x => x.by).filter(Boolean))].slice(0, 3).join(', ');
       const body = ment.length
-        ? `${ment[ment.length - 1].by || 'Alguien'} te ha mencionado: «${clip(ment[ment.length - 1].text)}»${n > 1 ? ` · ${n} mensajes nuevos` : ''}`
+        ? `${ment[ment.length - 1].by || 'Alguien'} ${ment[ment.length - 1].replyTo && ment[ment.length - 1].replyTo.byUid === s.uid ? 'te ha respondido' : 'te ha mencionado'}: «${clip(ment[ment.length - 1].text || '🖼️ sticker')}»${n > 1 ? ` · ${n} mensajes nuevos` : ''}`
         : `${n} mensaje${n === 1 ? '' : 's'} nuevo${n === 1 ? '' : 's'} en el chat${who ? ` (${who})` : ''}`;
       await send(s, { title: ment.length ? 'BLACK LIST · te han mencionado' : 'BLACK LIST · chat', body, url: './#txat' }, 60 * 60 * 3);
       await s.ref.update({ chatNotifiedAt: Date.now() });

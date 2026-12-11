@@ -197,6 +197,14 @@ service cloud.firestore {
         allow delete: if isOwner(g);
       }
 
+      // Reacciones a mensajes del chat: una por persona y mensaje; se puede cambiar o quitar
+      match /msgReacts/{rid} {
+        allow read: if signed();
+        allow create, update: if signed() && request.resource.data.uid == request.auth.uid
+          && rid.matches('.*_' + request.auth.uid) && request.resource.data.e is string && request.resource.data.e.size() <= 8;
+        allow delete: if signed() && (resource.data.uid == request.auth.uid || isOwner(g));
+      }
+
       // Usuarios que votan: cada uno se registra a sí mismo; solo el máster puede quitar dispositivos
       match /members/{uid} {
         allow read: if signed();
