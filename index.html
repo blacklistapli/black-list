@@ -408,6 +408,17 @@ details.sec>div{padding:0 0 14px}
 
 <script src="config.js"></script>
 <script src="questions.js"></script>
+<script>
+// Si algo falla, se ve en pantalla (para poder mandar una captura)
+(function () {
+  const show = msg => { let el = document.getElementById('errBanner');
+    if (!el) { el = document.createElement('div'); el.id = 'errBanner'; el.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#7f1d1d;color:#fff;border-radius:12px;padding:10px 12px;font:13px/1.35 system-ui;box-shadow:0 6px 20px #0008';
+      el.onclick = () => el.remove(); document.body.appendChild(el); }
+    el.textContent = '⚠️ Error (haz captura y mándasela a Imanol): ' + String(msg).slice(0, 300); };
+  window.addEventListener('error', e => show((e.error && e.error.stack ? e.error.stack.split('\n').slice(0, 2).join(' · ') : e.message)));
+  window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; if (/permission|offline|network|unavailable/i.test(r.code || r.message || '')) return; show(r.stack ? r.stack.split('\n').slice(0, 2).join(' · ') : r.message || r); });
+})();
+</script>
 <script type="module">
 /* ======================= utilidades ======================= */
 const C = window.LB_CONFIG || {};
@@ -1142,14 +1153,14 @@ function renderHoy() {
   } else if (!hasQuestions(t)) {
     html += gamesOf(t).map((g, i, a) => gameCard(t, g, a.length > 1 ? i + 1 : 0)).join('');
     if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
-  } else if (!day || !(day.qs || []).length) {
-    if (day && isMaster()) store.put('days', t, { ...day, qs: pickQuestions(t, me.group || 'demo') }).catch(() => {});   // día que era solo de juego
-    html += `<div class="card"><p class="muted">Cargando las preguntas de hoy…</p></div>`;
   } else {
+    // Si el día se guardó sin preguntas (p. ej. lo creó una versión vieja), se sacan igual: el sorteo es el mismo en todos los móviles
+    const qs = day && (day.qs || []).length ? day.qs : pickQuestions(t, me.group || 'demo');
+    if (!day || !(day.qs || []).length) fixDay(t, qs);
     const voter = store.voter, cm = canonMap();
     const answered = [0, 1, 2].filter(i => voteOf(`${t}_${i}_${voter}`)).length;
     html += `<div class="sechead"><span style="display:flex;align-items:center;gap:8px"><h3>Preguntas de hoy</h3><button class="qhelp" data-help="preguntas" aria-label="Cómo funcionan las preguntas">?</button></span><span class="muted" style="font-size:12px">${answered} de 3 respondidas</span></div>`;
-    html += day.qs.map((q, i) => {
+    html += qs.map((q, i) => {
       const myVote = voteOf(`${t}_${i}_${voter}`);
       const opts = (myVote ? '' : `<option value="">Elige a alguien…</option>`) + people.map(p =>
         `<option value="${esc(p.id)}" ${myVote && (cm[myVote.personId] || myVote.personId) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
@@ -1166,6 +1177,15 @@ function renderHoy() {
   const pend = Object.values(state.questions).filter(q => q.pending).length;
   if (isMaster() && pend) html += `<button class="btn" style="width:100%;margin-top:10px;border:1px solid var(--horia)" data-gopending>📝 ${pend} pregunta${pend === 1 ? '' : 's'} por aprobar</button>`;
   return html;
+}
+let fixingDay = '';
+function fixDay(t, qs) {   // guarda las preguntas del día si faltan (solo el máster puede corregir un día ya creado)
+  if (fixingDay === t) return; fixingDay = t;
+  const d = state.days[t];
+  if (d && !isMaster()) return;
+  store.put('days', t, { ...(d || {}), qs, ...(gameOf(t) ? { game: gameOf(t) } : {}) })
+    .then(() => { setTimeout(() => { fixingDay = ''; }, 3000); })
+    .catch(e => { console.error(e); fixingDay = ''; if (isMaster()) toast('No se pudieron guardar las preguntas de hoy: ' + (e.code || e.message)); });
 }
 function renderListasPreg() {
   const people = activePeople();
