@@ -106,14 +106,9 @@ function gameOf(g, day) {
 const isInverted = (g, day) => { const o = ((GS[g] || {}).evDay || {})[day]; if (o) return o === 'inv';
   return day >= EPOCH && !gameOf(g, day) && autoOn(GS[g], 'invertido', day) && hash(g + '|inv|' + day) % 6 === 0; };
 // Cuánto ha hecho cada usuario hoy: votos (0-3) o, en día de minijuego, 3 si ya ha jugado
-// Días de minijuego desde el 11/12/2026: 3 preguntas + 2 minijuegos (igual que en la app)
+// Días de minijuego desde el 11/12/2026: 3 preguntas + 1 minijuego (igual que en la app)
 const COMBO_FROM = '2026-12-11';
-function gamesOf(g, day) {
-  const g1 = gameOf(g, day); if (!g1) return [];
-  if (day < COMBO_FROM) return [g1];
-  const o = ((GS[g] || {}).evDay || {})[day]; if (o && o.startsWith('game:') && o.includes('+')) return o.slice(5).split('+').slice(0, 2);
-  const L = GAME_IDS3.filter(x => x !== g1); return [g1, L[hash(g + '|g2|' + day) % L.length]];
-}
+function gamesOf(g, day) { const g1 = gameOf(g, day); return g1 ? [g1] : []; }   // 3 preguntas + 1 minijuego
 const hasQuestions = (g, day) => !gameOf(g, day) || day >= COMBO_FROM;
 // Qué le falta a cada móvil hoy: { votes, played: {juego: true}, done: {juego: true si terminó} }
 async function statusByVoter(group) {
@@ -160,7 +155,7 @@ if (modes.has('morning')) {
       if (!p.left) { skipped++; return; }
       const gs = gamesOf(s.group, date).map(gm => GAME_NAMES[gm]).join(' y ');
       return send(s, { title: 'BLACK LIST',
-        body: gs ? (hasQuestions(s.group, date) ? `🎮 Hoy: 3 preguntas + minijuegos (${gs}). Un solo intento cada uno.` : `🎮 ¡Hoy toca minijuego: ${gs}! Un solo intento.`)
+        body: gs ? (hasQuestions(s.group, date) ? `🎮 Hoy: 3 preguntas + minijuego (${gs}). Un solo intento.` : `🎮 ¡Hoy toca minijuego: ${gs}! Un solo intento.`)
           : p.q === 3 ? '¡Ya tienes las 3 preguntas de hoy! ¿Quién lo haría?'
           : `Te ${p.q === 1 ? 'queda 1 pregunta' : `quedan ${p.q} preguntas`} por votar hoy.`,
         url: './#hoy' }, 60 * 60 * 8);
@@ -211,7 +206,7 @@ if (modes.has('results')) {
     console.log(`Grupo ${g}: han terminado ${done}/${members.length}${closed ? ' → resultados' : ''}`);
     if (!closed || !(await claim(`results_${g}`))) continue;
     const gm = gameOf(g, date), inv = isInverted(g, date);
-    const body = gm && hasQuestions(g, date) ? `${all && now.secs < H(20) ? '¡Ya han terminado todos! ' : ''}Ya están los resultados de hoy: preguntas y minijuegos.`
+    const body = gm && hasQuestions(g, date) ? `${all && now.secs < H(20) ? '¡Ya han terminado todos! ' : ''}Ya están los resultados de hoy: preguntas y minijuego.`
       : gm ? `🎮 ${all && now.secs < H(20) ? '¡Ya han jugado todos! ' : ''}Ya están los resultados de ${GAME_NAMES[gm]}.`
       : inv ? '🔄 ¡Sorpresa: día invertido! Los menos votados se llevan los puntos. Mira los resultados.'
       : all && now.secs < H(20) ? '¡Ya han votado todos! Ya están los resultados de hoy.' : 'Ya están los resultados de hoy.';

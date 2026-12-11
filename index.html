@@ -485,13 +485,10 @@ function gameOf(date) {
   const o = dayOverride(date); if (o) return o.startsWith('game:') ? o.slice(5).split('+')[0] : null;
   return autoOn('juegos', date) ? baseGame(date) : null;
 }
-// Desde el 11/12/2026 los días de minijuego son: 3 preguntas + 2 minijuegos (cada uno con su reparto de puntos)
+// Desde el 11/12/2026 los días de minijuego son: 3 preguntas + 1 minijuego (con su propio reparto de puntos)
 const COMBO_FROM = '2026-12-11';
-function gamesOf(date) {
-  const g1 = gameOf(date); if (!g1) return [];
-  if (date < COMBO_FROM) return [g1];
-  const o = dayOverride(date); if (o && o.startsWith('game:') && o.includes('+')) return o.slice(5).split('+').slice(0, 2);
-  const L = GAME_IDS3.filter(x => x !== g1); return [g1, L[hash(GROUP() + '|g2|' + date) % L.length]];
+function gamesOf(date) {   // días de minijuego: 3 preguntas + 1 minijuego
+  const g1 = gameOf(date); return g1 ? [g1] : [];
 }
 const hasQuestions = date => !gameOf(date) || date >= COMBO_FROM;
 const scoreId = (date, gid, uid) => date >= COMBO_FROM ? `${date}_${gid}_${uid}` : `${date}_${uid}`;
@@ -1121,7 +1118,7 @@ function renderHoy() {
   if (!people.length) {
     html += `<div class="card"><p>${isMaster() ? 'Añade personas en ⚙️ para poder votar.' : 'El máster todavía no ha añadido personas.'}</p></div>`;
   } else if (ph === 'antes') {
-    html += `<div class="card"><h3>${gameOf(t) ? (hasQuestions(t) ? '🎮 Hoy: preguntas + 2 minijuegos' : '🎮 Hoy toca minijuego') : 'Preguntas de hoy'}</h3><p>Empieza a las ${OPEN_H}:00.</p></div>`;
+    html += `<div class="card"><h3>${gameOf(t) ? (hasQuestions(t) ? '🎮 Hoy: preguntas + minijuego' : '🎮 Hoy toca minijuego') : 'Preguntas de hoy'}</h3><p>Empieza a las ${OPEN_H}:00.</p></div>`;
     if (dayTally(prevDay(t)).length) html += resultsCard('Resultados de ayer', prevDay(t));
   } else if (ph === 'cerrada') {
     html += resultsCard(hourPhase() === 'abierta' ? 'Resultados de hoy · ya han terminado todos' : 'Resultados de hoy', t);
@@ -1732,10 +1729,10 @@ const HELP = {
     'Hay cartas para quitar o sumar puntos, cambiarse los puntos con otro, inmunidad, juez con mazazos dobles, voto doble, anular votos…',
     'Cuando se usa, se anuncia en el chat. La inmunidad y el juez son secretos hasta que se notan.']],
   minijuego: ['🎮 Día de minijuego', 'Sin aviso, cada pocos días', [
-    'Algunos días, además de las 3 preguntas, tocan 2 minijuegos: reflejos, parar el crono, machacar el botón, memoria, diana, «la mayoría» (adivina qué carta elegirá más gente) o «locura» (microjuegos a toda velocidad).',
+    'Algunos días, además de las 3 preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria, diana, «la mayoría» (adivina qué carta elegirá más gente) o «locura» (microjuegos a toda velocidad).',
     'Solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado.',
-    `Cada minijuego reparte sus puntos aparte: a las ${CLOSE_H}:00, los 5 PEORES suman 5, 4, 3, 2 y 1 en Preguntas. Hazlo bien y te libras.`,
-    `Por cada minijuego que no juegues, +${ABSENT_PTS}. Escaquearse sale caro.`]],
+    `El minijuego reparte sus puntos aparte de las preguntas: a las ${CLOSE_H}:00, los 5 PEORES suman 5, 4, 3, 2 y 1 en Preguntas. Hazlo bien y te libras.`,
+    `Si no lo juegas, +${ABSENT_PTS} (y otros +${ABSENT_PTS} si no votas). Escaquearse sale caro.`]],
   arcade: ['🕹️ Arcade semanal', 'Un juego distinto cada semana', [
     'Cada lunes sale un juego nuevo: bloques, serpiente, saltador o torre. Puedes jugar todas las veces que quieras.',
     `Se guarda tu mejor puntuación y todos ven el ranking. No da ni quita puntos por jugar.`,
@@ -2774,8 +2771,8 @@ async function evGo(k) {
     toast('🎲 Carta repartida');
   } else if (k === 'juegos') {
     const combo = t >= COMBO_FROM, votes = validVotes().some(v => v.date === t);
-    if (!await askConfirm(combo ? '¿Añadir hoy 2 minijuegos al azar, además de las preguntas?' : votes ? 'Hoy ya hay votos: si lanzas un minijuego, los votos de hoy dejan de contar. ¿Seguir?' : '¿Cambiar las preguntas de hoy por un minijuego al azar?')) return;
-    const L = [...GAME_IDS3].sort(() => Math.random() - 0.5), gs = combo ? L.slice(0, 2) : L.slice(0, 1);
+    if (!await askConfirm(combo ? '¿Añadir hoy un minijuego al azar, además de las preguntas?' : votes ? 'Hoy ya hay votos: si lanzas un minijuego, los votos de hoy dejan de contar. ¿Seguir?' : '¿Cambiar las preguntas de hoy por un minijuego al azar?')) return;
+    const L = [...GAME_IDS3].sort(() => Math.random() - 0.5), gs = L.slice(0, 1);
     await store.setSettings({ evDay: { ...(state.settings.evDay || {}), [t]: 'game:' + gs.join('+') } });
     say(`🎮 ¡Sorpresa! Hoy hay minijuego${gs.length > 1 ? 's' : ''}: ${gs.map(g => GAMES[g].e + ' ' + GAMES[g].n).join(' y ')}. Un solo intento.`);
   } else if (k === 'invertido') {
