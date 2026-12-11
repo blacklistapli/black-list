@@ -171,7 +171,7 @@ if (modes.has('reminder')) {
       if (!p.left) { skipped++; return; }
       const parts = [p.q ? (p.q === 1 ? '1 pregunta' : `${p.q} preguntas`) : '', p.games.length ? `el minijuego ${p.games.map(gm => GAME_NAMES[gm]).join(' y ')}` : ''].filter(Boolean);
       return send(s, { title: 'BLACK LIST · última media hora',
-        body: `Te falta: ${parts.join(' y ')}. Cada cosa sin hacer, +3. Los resultados salen a las 20:00.`,
+        body: `Te falta: ${parts.join(' y ')}. Si te falta algo, +3. Los resultados salen a las 20:00.`,
         url: './#hoy' }, 300);
     }));
   } else console.log('El recordatorio ya se envió hoy.');
@@ -190,7 +190,7 @@ if (modes.has('results')) {
     const done = members.filter(ids => !pending(g, st, ids).left).length;
     const all = members.length > 0 && done === members.length;
     const closed = all || now.secs >= H(20);
-    // Congela quién no ha votado / jugado (+3 en Preguntas por cada cosa). Solo se escribe una vez por día.
+    // Congela quién no ha votado / jugado (+3 en Preguntas, como máximo uno al día). Solo se escribe una vez por día.
     if (closed && date >= '2026-12-10') {
       const aref = db.doc(`groups/${g}/absent/${date}`);
       if (!(await aref.get()).exists) {

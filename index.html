@@ -944,7 +944,7 @@ function calcPreguntas() {
     .filter(d => d && (d < t || (closedToday && d === t)));
   for (const d of dates) for (const x of dayTally(d)) total[x.id] = (total[x.id] || 0) + x.pts;
   for (let d = ABSENT_FROM; d < t || (closedToday && d === t); d = addDays(d, 1))
-    for (const a of absentees(d)) { const pid = personOfName(a.name); if (pid) total[pid] = (total[pid] || 0) + ABSENT_PTS; }
+    for (const n of new Set(absentees(d).map(a => normName(a.name)))) { const pid = personOfName(n); if (pid) total[pid] = (total[pid] || 0) + ABSENT_PTS; }   // +3 como máximo al día
   for (const c of Object.values(state.cards)) if (c.type === 'comodin' && c.used && (c.usedAt || 0) >= resetAt('resetPreguntasAt')) {
     const pid = personOfName(c.toName); if (pid) total[pid] = (total[pid] || 0) + 3;
   }
@@ -1090,8 +1090,9 @@ function resultsCard(title, date) {
   if (parts.length > 1) {   // un solo reparto con preguntas + juego; el detalle, plegado
     const tot = dayTally(date);
     html += `<p class="muted" style="margin:0 0 6px;font-size:13px">Se suman los puntos de las preguntas y del minijuego, y se reparte un solo 5-4-3-2-1.</p>` +
-      (tot.length ? rows(tot) : '<p class="muted">Nadie suma hoy.</p>') + lazy(null, ab.filter(a => !a.g).map(a => a.name)) +
-      parts.filter(p => p.g).map(p => lazy(p.g, ab.filter(a => a.g === p.g).map(a => a.name))).join('') +
+      (tot.length ? rows(tot) : '<p class="muted">Nadie suma hoy.</p>') +
+      ((by => by.size ? `<p style="margin:8px 0 0;font-size:14px">😴 No participaron del todo: <b>${[...by].map(([n, w]) => `${esc(n)} (${w.size > 1 ? 'no votó ni jugó' : [...w][0]})`).join(', ')}</b> · +${ABSENT_PTS} cada uno</p>` : '')
+        (ab.reduce((m, a) => (m.has(a.name) || m.set(a.name, new Set()), m.get(a.name).add(a.g ? 'no jugó' : 'no votó'), m), new Map()))) +
       `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:14px;font-weight:700">Ver detalle</summary>` +
       parts.map(p => `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><div style="font-weight:800;margin:0 0 4px">${p.g ? `🎮 ${GAMES[p.g].e} ${esc(GAMES[p.g].n)} <span class="muted" style="font-weight:400;font-size:13px">(los 5 peores)</span>` : '❓ Preguntas'}</div>` +
         (p.rows.length ? p.rows.map(x => `<div class="rank"><span>${x.rank + 1}. ${esc(pname(x.id))}</span><span class="muted">${esc(x.label || '')} · ${x.pts}</span></div>`).join('') : `<p class="muted">${p.g ? 'Nadie jugó.' : 'Nadie votó.'}</p>`) + `</div>`).join('') +
@@ -1744,7 +1745,7 @@ const HELP = {
     'Salen 3 frases. En cada una eliges a quién del grupo le pega más.',
     'Es secreto: nadie ve lo que votas ni cómo va la votación. Puedes cambiar tu voto, pero no dejarlo en blanco.',
     `A las ${CLOSE_H}:00, o antes si ya han votado todos, salen los resultados: los 5 más votados suman 5, 4, 3, 2 y 1 puntos.`,
-    `Si no respondes las 3 preguntas, sumas +${ABSENT_PTS}. Solo cuenta quien ha abierto la app en los últimos 3 días.`,
+    `Si no respondes las 3 preguntas (o no juegas el minijuego, si hay), sumas +${ABSENT_PTS}. Como máximo +${ABSENT_PTS} al día. Solo cuenta quien ha abierto la app en los últimos 3 días.`,
     'Esos puntos te llevan por las listas de Preguntas (pestaña Listas → Preguntas). Cualquiera puede proponer preguntas nuevas.']],
   motivos: ['📋 Los motivos', 'Lo que hacéis en la vida real', [
     'Cualquiera puede apuntar un motivo con el micro: ▲ si alguien la lía (sube hacia la Beltza) o ▼ si hace algo bueno (baja).',
@@ -1767,7 +1768,7 @@ const HELP = {
     'Algunos días, además de las 3 preguntas, toca un minijuego: reflejos, parar el crono, machacar el botón, memoria, diana, «la mayoría» (adivina qué carta elegirá más gente) o «locura» (microjuegos a toda velocidad).',
     'Solo tienes 1 intento. Si lo dejas a medias, cuenta como no jugado.',
     `El minijuego reparte sus puntos aparte de las preguntas: a las ${CLOSE_H}:00, los 5 PEORES suman 5, 4, 3, 2 y 1 en Preguntas. Hazlo bien y te libras.`,
-    `Si no lo juegas, +${ABSENT_PTS} (y otros +${ABSENT_PTS} si no votas). Escaquearse sale caro.`]],
+    `Si no lo juegas o no votas, +${ABSENT_PTS} (como máximo +${ABSENT_PTS} al día). Escaquearse sale caro.`]],
   arcade: ['🕹️ Arcade semanal', 'Un juego distinto cada semana', [
     'Cada lunes sale un juego nuevo: bloques, serpiente, saltador o torre. Puedes jugar todas las veces que quieras.',
     `Se guarda tu mejor puntuación y todos ven el ranking. No da ni quita puntos por jugar.`,
