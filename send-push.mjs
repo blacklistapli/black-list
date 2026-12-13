@@ -247,7 +247,13 @@ if (modes.has('chat')) {
 }
 
 // ---------- Cartas del destino: una cada 2-3 días, a una hora aleatoria entre 10 y 20 ----------
-const CARD_TYPES = { limpieza: '🧽 Limpieza', francotirador: '🎯 Francotirador', inmunidad: '🛡️ Inmunidad', intercambio: '🔄 Intercambio', juez: '👑 Juez por un día', caos: '🌪️ Caos', votodoble: '🗳️ Voto doble', comodin: '🎰 Comodín', anular: '🙈 Voto anulado' };
+const CARD_TYPES = { limpieza: '🧽 Limpieza', francotirador: '🎯 Francotirador', inmunidad: '🛡️ Inmunidad', intercambio: '🔄 Intercambio', juez: '👑 Juez por un día', caos: '🌪️ Caos', votodoble: '🗳️ Voto doble', comodin: '🎰 Comodín', anular: '🙈 Voto anulado',
+  ruleta: '🎡 Ruleta', rebobinar: '⏪ Rebobinar', espia: '🕵️ Espía', congelar: '🧊 Congelar', espejo: '🪞 Espejo', bomba: '💣 Bomba', ladron: '🦹 Ladrón' };
+// Rareza: comunes salen mucho, raras de vez en cuando, muy raras casi nunca
+const CARD_WEIGHT = { limpieza: 10, francotirador: 10, votodoble: 10, comodin: 10, ruleta: 10, rebobinar: 10,
+  intercambio: 4, inmunidad: 4, juez: 4, caos: 4, anular: 4, espejo: 4, espia: 4, congelar: 4, bomba: 1.5, ladron: 1.5 };
+function randomCardType() { const e = Object.entries(CARD_WEIGHT), tot = e.reduce((a, [, w]) => a + w, 0); let r = Math.random() * tot;
+  for (const [k, w] of e) { if ((r -= w) < 0) return k; } return e[0][0]; }
 const rnd = n => Math.floor(Math.random() * n);
 function madridToUTC(ds, h, mi) {
   const [y, mo, d] = ds.split('-').map(Number); const want = Date.UTC(y, mo - 1, d, h, mi); let guess = want;
@@ -258,8 +264,8 @@ function madridToUTC(ds, h, mi) {
   }
   return guess;
 }
-function nextCardTime() {
-  const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 2 + rnd(2));
+function nextCardTime() {   // una carta cada día, a hora al azar (10:00–19:59)
+  const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
   return madridToUTC(d.toISOString().slice(0, 10), 10 + rnd(10), rnd(60));
 }
 async function maybeIssueCard(g, force) {
@@ -278,19 +284,30 @@ async function maybeIssueCard(g, force) {
     const k = v.name.trim().toLowerCase(); (by[k] = by[k] || { name: v.name.trim(), uids: [] }).uids.push(d.id);
   });
   const cands = Object.values(by); if (!cands.length) return;
-  const who = cands[rnd(cands.length)];
   const people = (await db.collection(`groups/${g}/people`).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(p => !p.removed);
-  const types = Object.keys(CARD_TYPES); const type = types[rnd(types.length)];
-  const card = { type, toName: who.name, toUids: who.uids, at: nowMs, expiresAt: nowMs + 864e5, used: false };
-  if (type === 'limpieza') card.amount = 1 + rnd(2);
-  if (type === 'inmunidad') card.days = 2 + rnd(2);
-  if (type === 'caos' && people.length) card.caosPersonId = people[rnd(people.length)].id;
-  await db.collection(`groups/${g}/cards`).add(card);
+  // 1 de cada 5 días hay 2 cartas; una vez al mes, «lluvia de cartas» (4). Siempre a personas distintas.
+  const month = date.slice(0, 7), day = +date.slice(8, 10);
+  const rain = gd.rainMonth !== month && (rnd(20) === 0 || day >= 26) && cands.length >= 4;
+  const n = rain ? 4 : cands.length >= 2 && rnd(5) === 0 ? 2 : 1;
+  if (rain) await gref.set({ rainMonth: month }, { merge: true });
+  const whoList = [...cands].sort(() => Math.random() - 0.5).slice(0, n);
+  for (const who of whoList) {
+    const type = randomCardType();
+    // la bomba caduca (explota) a una hora secreta entre 6 y 20 h después
+    const card = { type, toName: who.name, toUids: who.uids, at: nowMs, expiresAt: nowMs + (type === 'bomba' ? (6 + rnd(15)) * 3600e3 : 864e5), used: false };
+    if (type === 'limpieza') card.amount = 1 + rnd(2);
+    if (type === 'inmunidad') card.days = 2 + rnd(2);
+    if (type === 'caos' && people.length) card.caosPersonId = people[rnd(people.length)].id;
+    await db.collection(`groups/${g}/cards`).add(card);
+    console.log(`Grupo ${g}: carta ${type} para ${who.name}`);
+    await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
+      send(s, { title: type === 'bomba' ? '💣 ¡Te ha tocado la BOMBA!' : '🎲 ¡Carta del destino!', body: type === 'bomba' ? 'Pásasela a otro antes de que explote (hora secreta). Si te explota a ti, +2.' : `Te ha tocado: ${CARD_TYPES[type]}. Tienes 24 h para usarla (o pasársela a otro).`, url: './#eventos' }, 864e2)));
+  }
   await gref.set({ nextCardAt: nextCardTime() }, { merge: true });
-  await db.collection(`groups/${g}/messages`).add({ text: '@todos 🎲 Alguien ha recibido una carta del destino… Tiene 24 h para usarla. ¿Quién será?', by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
-  console.log(`Grupo ${g}: carta ${type} para ${who.name}`);
-  await Promise.all(subs.filter(s => s.group === g && who.uids.includes(s.uid)).map(s =>
-    send(s, { title: '🎲 ¡Carta del destino!', body: `Te ha tocado: ${CARD_TYPES[type]}. Tienes 24 h para usarla.`, url: './' }, 864e2)));
+  await db.collection(`groups/${g}/messages`).add({ text: n === 4
+    ? '@todos 🌧️🎲 ¡LLUVIA DE CARTAS! Hoy hay CUATRO cartas del destino repartidas entre vosotros… ¿Quiénes las tienen?'
+    : n === 2 ? '@todos 🎲🎲 ¡Hoy hay DOS cartas del destino en juego! Dos de vosotros tenéis una… 24 h para usarlas. ¿Quiénes serán?'
+    : '@todos 🎲 Alguien ha recibido una carta del destino… Tiene 24 h para usarla. ¿Quién será?', by: 'BLACK LIST', byUid: 'sistema', at: nowMs });
 }
 // ---------- 🃏 Joker secreto: cambia al azar cada 3-8 días ----------
 async function maybeRotateJoker(g, force) {
@@ -364,7 +381,7 @@ async function lobo(g) {
 async function notifyPending(g) {
   for (const [coll, title, body] of [
     ['jokers', '🃏 ¡Eres el nuevo Joker!', 'Nadie lo sabe. Una vez al día puedes trucar votos o minijuegos. Que no te pillen…'],
-    ['cards', '🎲 ¡Carta del destino!', 'Te ha tocado una carta. Tienes 24 h para usarla: mira la pestaña Eventos.'],
+    ['cards', '🎲 ¡Carta del destino!', 'Te ha llegado una carta del destino. Mírala en la pestaña Eventos.'],
     ['lobo', '🐺 ¡Empieza Lobo y pueblo!', 'Mira tu rol secreto en la pestaña Eventos, sin que nadie vea tu pantalla.']]) {
     const snap = await db.collection(`groups/${g}/${coll}`).where('notify', '==', true).get();
     for (const d of snap.docs) {

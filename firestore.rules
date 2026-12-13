@@ -115,7 +115,20 @@ service cloud.firestore {
           && resource.data.used == false
           && request.time.toMillis() < resource.data.expiresAt
           && request.resource.data.used == true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt', 'usedBy', 'usedDate', 'targetPersonId']));
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt', 'usedBy', 'usedDate', 'targetPersonId']))
+          // pasar la carta a otra persona (sin usar y antes de que caduque)
+          || (signed() && request.auth.uid in resource.data.toUids
+          && resource.data.used == false && request.time.toMillis() < resource.data.expiresAt
+          && request.resource.data.used == false && request.resource.data.toUids is list && request.resource.data.toUids.size() > 0
+          && !(request.auth.uid in request.resource.data.toUids)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toName', 'toUids', 'gifts', 'givenAt', 'notify']))
+          // 🦹 robo con la carta Ladrón: la carta ladrona ya usada por quien roba y apuntando a esta
+          || (signed() && resource.data.used == false && request.time.toMillis() < resource.data.expiresAt
+          && request.resource.data.stolenWith is string && request.auth.uid in request.resource.data.toUids
+          && get(/databases/$(database)/documents/groups/$(g)/cards/$(request.resource.data.stolenWith)).data.type == 'ladron'
+          && get(/databases/$(database)/documents/groups/$(g)/cards/$(request.resource.data.stolenWith)).data.usedBy == request.auth.uid
+          && get(/databases/$(database)/documents/groups/$(g)/cards/$(request.resource.data.stolenWith)).data.targetPersonId == id
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toName', 'toUids', 'stolenWith', 'stolenAt']));
         allow create: if isOwner(g) || (signed() && request.resource.data.prizeWeek is string
           && request.auth.uid in request.resource.data.toUids && request.resource.data.used == false
           && get(/databases/$(database)/documents/groups/$(g)/arcadePrize/$(request.resource.data.prizeWeek)).data.uid == request.auth.uid);
