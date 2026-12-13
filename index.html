@@ -578,11 +578,15 @@ let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
 
-function pickQuestions(date, group) {
-  const pool = [...BANK, ...Object.values(state.questions).filter(q => !q.pending).map(q => q.text)];
-  const used = new Set(Object.values(state.days).flatMap(d => d.qs || []));
-  let fresh = pool.filter(q => !used.has(q));
-  if (fresh.length < 3) fresh = pool.slice();
+// No repite ninguna pregunta hasta que salen todas las del banco (entonces empieza otra vuelta)
+const qKey = q => normName(q).replace(/[^\p{L}\p{N} ]/gu, '');
+function pickQuestions(date, group, daysAll = state.days) {
+  const seen = new Set(), pool = [...BANK, ...Object.values(state.questions).filter(q => !q.pending).map(q => q.text)].filter(q => !seen.has(qKey(q)) && seen.add(qKey(q)));
+  const past = Object.entries(daysAll).filter(([d]) => d !== date).sort((a, b) => a[0] < b[0] ? -1 : 1).flatMap(([, d]) => d.qs || []).map(qKey);
+  // vuelta actual: desde la última vez que se agotó el banco
+  const cycle = new Set(); for (const k of past) { cycle.add(k); if (cycle.size >= pool.length) cycle.clear(); }
+  let fresh = pool.filter(q => !cycle.has(qKey(q)));
+  if (fresh.length < 3) fresh = pool.filter(q => !past.slice(-30).includes(qKey(q)));
   const r = rng(hash(group + '|' + date));
   for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
   return fresh.slice(0, 3);
@@ -678,9 +682,11 @@ class FireStore {
   async ensureDay(date) {
     if (state.days[date]) return;
     const r = this.ref('days', date), fs = this.fs;
+    // se leen todos los días del servidor para no repetir preguntas aunque la app aún no los tenga cargados
+    const all = {}; (await fs.getDocs(fs.collection(this.db, 'groups', this.g, 'days'))).forEach(d => { all[d.id] = d.data(); });
     await fs.runTransaction(this.db, async tx => {
       const s = await tx.get(r);
-      if (!s.exists()) tx.set(r, { qs: hasQuestions(date) ? pickQuestions(date, this.g) : [], ...(gameOf(date) ? { game: gameOf(date) } : {}) });
+      if (!s.exists()) tx.set(r, { qs: hasQuestions(date) ? pickQuestions(date, this.g, all) : [], ...(gameOf(date) ? { game: gameOf(date) } : {}) });
     });
   }
   async saveMember() { await this.fs.setDoc(this.ref('members', this.voter), { name: me.name, at: Date.now() }, { merge: true }); }
@@ -1183,7 +1189,7 @@ function renderHoy() {
       const myVote = voteOf(`${t}_${i}_${voter}`);
       const opts = (myVote ? '' : `<option value="">Elige a alguien…</option>`) + people.map(p =>
         `<option value="${esc(p.id)}" ${myVote && (cm[myVote.personId] || myVote.personId) === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-      return `<div class="qcard"><div style="display:flex;gap:10px;margin:0 0 10px"><span class="qnum ${myVote ? 'ok' : ''}">${myVote ? '✓' : i + 1}</span><p class="q" style="margin:0">${esc(q)}</p></div>
+      return `<div class="qcard"><div style="display:flex;gap:10px;margin:0 0 10px"><span class="qnum ${myVote ? 'ok' : ''}">${myVote ? '✓' : i + 1}</span><p class="q" style="margin:0;flex:1">${esc(q)}</p>${isMaster() ? `<button class="qhelp" data-qswap="${i}" aria-label="Cambiar esta pregunta (máster)" title="Cambiar pregunta">🔄</button>` : ''}</div>
         <select data-vote="${i}" aria-label="Pregunta ${i + 1}" ${myVote ? 'style="border-color:var(--berdea)"' : ''}>${opts}</select></div>`;
     }).join('');
     const n = voterGroups().length, d = votersDone(t).length;
@@ -1196,6 +1202,22 @@ function renderHoy() {
   const pend = Object.values(state.questions).filter(q => q.pending).length;
   if (isMaster() && pend) html += `<button class="btn" style="width:100%;margin-top:10px;border:1px solid var(--horia)" data-gopending>📝 ${pend} pregunta${pend === 1 ? '' : 's'} por aprobar</button>`;
   return html;
+}
+// Máster: cambia una pregunta de hoy por otra que no haya salido (los votos de esa pregunta se borran)
+async function swapQuestion(i) {
+  if (!isMaster() || phase() !== 'abierta') return;
+  const t = today(), day = state.days[t]; if (!day || !(day.qs || [])[i]) return;
+  const votes = Object.entries(state.votes).filter(([, v]) => v.date === t && v.q === i);
+  if (!await askConfirm(`🔄 ¿Cambiar la pregunta ${i + 1} por otra que no haya salido?${votes.length ? ` Se borrarán los ${votes.length} voto${votes.length === 1 ? '' : 's'} que ya tiene y habrá que volver a votarla.` : ''}`)) return;
+  const others = day.qs.filter((_, k) => k !== i).map(qKey);
+  const cand = pickQuestions(addDays(t, 1000) + '|' + Date.now(), me.group || 'demo').filter(q => !others.includes(qKey(q)) && qKey(q) !== qKey(day.qs[i]));
+  if (!cand.length) { toast('No quedan preguntas nuevas'); return; }
+  try {
+    for (const [id] of votes) await store.del('votes', id);
+    const qs = [...day.qs]; qs[i] = cand[0];
+    await store.put('days', t, { ...day, qs });
+    toast('🔄 Pregunta cambiada'); say(`🔄 El máster ha cambiado la pregunta ${i + 1} de hoy (estaba repetida). Si ya la habías votado, vota otra vez.`);
+  } catch (e) { console.error(e); toast('No se pudo cambiar: ' + (e.code || e.message)); }
 }
 let fixingDay = '';
 function fixDay(t, qs) {   // guarda las preguntas del día si faltan (solo el máster puede corregir un día ya creado)
@@ -2771,8 +2793,9 @@ document.querySelectorAll('#nav [data-view]').forEach(b => b.addEventListener('c
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome' && d.id !== 'dlgGame') d.close(); }));
 document.querySelector('main').addEventListener('click', async e => {
-  const t = e.target.closest('[data-arcplay],[data-arcprize],[data-retry],[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
+  const t = e.target.closest('[data-qswap],[data-arcplay],[data-arcprize],[data-retry],[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
   if (!t) return; const d = t.dataset;
+  if (d.qswap) { swapQuestion(+d.qswap); return; }
   if (d.arcplay) { arcadePlay(d.arcplay); return; }
   if (d.arcprize) { arcadePrize(d.arcprize); return; }
   if ('retry' in d) { allowRetry(); return; }
