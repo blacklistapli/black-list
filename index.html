@@ -1833,7 +1833,7 @@ const HELP = {
     'Una persona del grupo es el Joker en secreto. Ni el máster sabe quién es.',
     'Una vez al día puede trucar las votaciones (mover un voto o meter uno fantasma) o un minijuego (cambiar puntuaciones o meter ruido). En los resultados se avisa si ha actuado, pero no quién.',
     'Cada uno tiene una sola acusación por Joker. Si aciertas, el Joker sube +2 en Motivos y pierde el poder. Si fallas, subes tú +1.']],
-  cartas: ['🎲 Cartas del destino', 'Cada 2–3 días le toca a alguien', [
+  cartas: ['🎲 Cartas del destino', 'Cada día le toca a alguien', [
     'A alguien al azar le toca una carta (algunos días, a dos personas). Solo lo sabe quien la tiene, y tiene 24 h para usarla.',
     'Si no te sirve, puedes pasársela a otra persona: le llega a ella con aviso, caduca a la misma hora y nadie sabe quién se la pasó.',
     'Hay cartas comunes (quitar o sumar puntos, voto doble, comodín, ruleta, rebobinar), raras (intercambio, inmunidad, juez, caos, espejo, espía, congelar) y muy raras (💣 bomba, 🦹 ladrón).',
@@ -1859,10 +1859,36 @@ const HELP = {
     'Los puntos se los llevan los MENOS votados, no los más votados.',
     'Solo se descubre cuando salen los resultados.']],
 };
+// Catálogo completo de cartas para la ayuda (de más a menos habitual)
+const CARD_INFO = {
+  limpieza: ['común', 'Eliges a alguien (también puedes elegirte a ti) y le quitas 1 o 2 puntos de Motivos. La cantidad viene en la carta.'],
+  francotirador: ['común', 'Eliges a otra persona y le sumas +1 en Motivos.'],
+  votodoble: ['común', 'Solo en día de preguntas, antes de las 20:00. Tus votos de ese día cuentan por dos.'],
+  comodin: ['común', 'Te suma +3 puntos en Preguntas (ojo: los puntos acercan a la lista negra).'],
+  ruleta: ['común', 'A cara o cruz: o te bajas 2 o te subes 2 en Motivos. El resultado se anuncia en el chat.'],
+  rebobinar: ['común', 'Anula el último ▲ que te pusieron en Motivos (te baja 1). Si nadie te había puesto ninguno, no hace nada.'],
+  intercambio: ['rara', 'Te cambias los puntos de Motivos con quien elijas: tú te quedas los suyos y él los tuyos. Si esa persona tiene inmunidad o está congelada, no funciona.'],
+  inmunidad: ['rara', 'Secreta. Durante 2–3 días no te sube nada en Motivos (lo que te pongan no cuenta). Se descubre cuando alguien te pone un ▲.'],
+  juez: ['rara', 'Secreta. Durante 24 h tus mazazos de juez valen doble. Se descubre cuando das el primer mazazo.'],
+  caos: ['rara', 'Al usarla, +1 en Motivos para alguien del grupo elegido al azar (puede tocarte a ti).'],
+  anular: ['rara', 'Solo en día de preguntas. Eliges a alguien y sus votos de ese día no cuentan.'],
+  espejo: ['rara', 'Secreta. Durante 48 h, el primer ▲ que te pongan rebota a quien lo puso: a ti no te sube y a él sí.'],
+  espia: ['rara', 'Solo en día de preguntas. Eliges a alguien y ves en Hoy a quién vota en cada pregunta (solo tú; se actualiza si cambia su voto). En el chat se avisa de que alguien le espía, pero no quién.'],
+  congelar: ['rara', 'Eliges a alguien (o a ti) y durante 24 h no sube ni baja en Motivos: ni motivos, ni mazazos, ni cartas.'],
+  bomba: ['muy rara', 'No se usa: hay que pasarla. Explota a una hora secreta (entre 6 y 20 h después de salir) y quien la tenga en ese momento sube +2. Pasa de mano en mano y en el chat se avisa cada vez que alguien la pasa.'],
+  ladron: ['muy rara', 'Le robas al azar la carta a alguien que tenga una viva ahora mismo, sin saber cuál es. Si nadie tiene ninguna, no se gasta.'],
+};
+function cardCatalog() {
+  const col = { 'común': 'var(--berdea)', 'rara': '#60a5fa', 'muy rara': '#f472b6' };
+  return `<li style="display:block"><div style="font-weight:800;margin:4px 0 6px">Todas las cartas</div>` +
+    Object.entries(CARD_INFO).map(([k, [r, d]]) => { const C = CARDS[k]; if (!C) return '';
+      return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>${C.e} ${esc(C.n)}</b><span class="tag" style="color:${col[r]}">${r.toUpperCase()}</span></div><div class="muted" style="font-size:14px;margin-top:2px">${esc(d)}</div></div>`; }).join('') +
+    `<div class="muted" style="font-size:13px;padding-top:8px;border-top:1px solid var(--line)">Cualquier carta (menos las usadas) se puede pasar a otra persona con 🎁. Caducan a las 24 h, salvo la bomba.</div></li>`;
+}
 function openHelp(k) {
   const H = HELP[k]; if (!H) return;
   $('#helpTitle').textContent = H[0]; $('#helpSub').textContent = H[1];
-  $('#helpSteps').innerHTML = H[2].map((x, i) => `<li><span>${i + 1}</span><div>${esc(x)}</div></li>`).join('');
+  $('#helpSteps').innerHTML = H[2].map((x, i) => `<li><span>${i + 1}</span><div>${esc(x)}</div></li>`).join('') + (k === 'cartas' ? cardCatalog() : '');
   if (!$('#dlgHelp').open) $('#dlgHelp').showModal();
   ls.set('lb_help_' + k, 1);
 }
@@ -2925,7 +2951,7 @@ $('#view-hoy').addEventListener('change', async e => {
 /* ======================= ajustes ======================= */
 const EVK = [
   ['joker', '🃏 Joker secreto', 'Cada 3–8 días'],
-  ['cartas', '🎲 Cartas del destino', 'Cada 2–3 días'],
+  ['cartas', '🎲 Cartas del destino', 'Una al día'],
   ['juegos', '🎮 Día de minijuego', 'Cada 3–4 días'],
   ['invertido', '🔄 Día invertido', '~1 de cada 6 días (secreto)'],
 ];
