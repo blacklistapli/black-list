@@ -338,7 +338,7 @@ if (!(LB.people || []).length) app.insertAdjacentHTML('beforebegin', `<div class
 go(players.length >= 3 ? 'menu' : 'players');
 }
 }
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 </script>
 </body>
 </html>

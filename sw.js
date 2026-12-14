@@ -1,10 +1,10 @@
 // Service worker de BLACK LIST: caché básica para abrir sin conexión y notificaciones push.
-const CACHE = 'lb-v5';
+const CACHE = 'lb-v6';
 const SHELL = ['./', './index.html', './cena.html', './config.js', './questions.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -18,7 +18,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Con cobertura mala la red puede tardar muchísimo: si en 3 s no responde, se sirve lo guardado (y se actualiza por detrás)
-  const net = fetch(e.request).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; });
+  // no-cache: pregunta siempre a GitHub si hay versión nueva (si no la hay, responde rápido con 304)
+  const net = fetch(e.request.mode === 'navigate' ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : e.request, { cache: 'no-cache' }).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; });
   const cached = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'));
   e.respondWith(new Promise(resolve => {
     let done = false; const finish = r => { if (!done && r) { done = true; resolve(r); } };

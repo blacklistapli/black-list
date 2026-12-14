@@ -3261,7 +3261,16 @@ function enter(create) {
   start();
 }
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(console.error);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Si llega una versión nueva, recargar una vez para verla al momento
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    r.update();
+    // Al volver a la app (sin cerrarla) también se busca versión nueva
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  }).catch(console.error);
+}
 const qg = new URLSearchParams(location.search).get('g');
 if (!me.name || (SHARED && (!me.group || (qg && qg !== me.group)))) welcome(); else start();
 
