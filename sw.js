@@ -1,6 +1,6 @@
 // Service worker de BLACK LIST: caché básica para abrir sin conexión y notificaciones push.
-const CACHE = 'lb-v4';
-const SHELL = ['./', './index.html', './config.js', './questions.js', './manifest.webmanifest',
+const CACHE = 'lb-v5';
+const SHELL = ['./', './index.html', './cena.html', './config.js', './questions.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -17,11 +17,14 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
-  );
+  // Con cobertura mala la red puede tardar muchísimo: si en 3 s no responde, se sirve lo guardado (y se actualiza por detrás)
+  const net = fetch(e.request).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return res; });
+  const cached = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'));
+  e.respondWith(new Promise(resolve => {
+    let done = false; const finish = r => { if (!done && r) { done = true; resolve(r); } };
+    const t = setTimeout(() => cached().then(r => r ? finish(r) : net.then(finish)), 3000);
+    net.then(r => { clearTimeout(t); finish(r); }).catch(() => { clearTimeout(t); cached().then(r => finish(r || new Response('Sin conexión', { status: 503 }))); });
+  }));
 });
 
 self.addEventListener('push', e => {

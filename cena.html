@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<title>BLACK LIST · Modo cena</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* Modo cena: funciona sin cobertura, con un solo móvil que se va pasando. Los motivos se guardan aquí y se suben al volver la conexión. */
+:root{--bg:#111214;--card:#1b1d21;--card2:#24272c;--line:#2e3238;--txt:#eceef1;--mut:#9aa1ab;--g:#2fbf71;--y:#f2c230;--r:#ef4444;--p:#a78bfa}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif;padding:calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));max-width:560px;margin-inline:auto;-webkit-tap-highlight-color:transparent}
+h1{font-size:24px;margin:0}h2{font-size:22px;margin:0 0 6px}h3{margin:0 0 8px;font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.muted{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+.btn{border:0;border-radius:14px;background:var(--card2);color:var(--txt);font:inherit;font-weight:800;padding:14px 16px;min-height:50px;cursor:pointer;width:100%}
+.btn.pri{background:var(--txt);color:#111}.btn.y{background:var(--y);color:#2b2100}.btn.r{background:var(--r);color:#fff}.btn.g{background:var(--g);color:#06210f}
+.btn:disabled{opacity:.4}.row{display:flex;gap:8px}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;padding:12px 10px;font:inherit;font-weight:700;cursor:pointer;text-align:left}
+.chip.on{border-color:var(--y);background:#3a331a}.chip.dead{opacity:.35;text-decoration:line-through}
+.big{font-size:34px;font-weight:900;line-height:1.15;text-align:center;margin:10px 0}
+.center{text-align:center}.top{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;gap:8px}
+.link{background:none;border:0;color:var(--mut);font:inherit;text-decoration:underline;cursor:pointer;padding:8px}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:12px;font:inherit;font-size:16px}
+.hide{position:relative;min-height:220px;border-radius:16px;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:800;background:var(--card2)}
+.bar{height:10px;border-radius:5px;background:var(--y)}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--txt);width:min(520px,94vw);padding:16px}dialog::backdrop{background:#000b}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><h1>🍽️ Modo cena</h1><button class="link" id="goApp">Volver a la app</button></div>
+<div id="app"></div>
+
+<dialog id="dlgMot">
+  <h2>📝 Apuntar motivo</h2>
+  <p class="muted" style="margin:0 0 10px">Se guarda en este móvil y se sube a BLACK LIST cuando vuelva la cobertura.</p>
+  <select id="motWho"></select>
+  <div class="row" style="margin:10px 0"><button class="btn r" id="motUp">▲ Sube</button><button class="btn g" id="motDown">▼ Baja (premio)</button></div>
+  <textarea id="motWhy" rows="3" maxlength="300" placeholder="¿Qué ha hecho?"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn" id="motCancel">Cancelar</button><button class="btn pri" id="motOk">Guardar</button></div>
+</dialog>
+
+<script>
+{
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+
+// La app guarda aquí la lista de personas del grupo cada vez que se abre con conexión
+const LB = ls.get('lb_cena', { people: [] });
+let players = ls.get('lb_cena_players', []);   // [{name, id|null}]
+const queue = () => ls.get('lb_cena_queue', []);
+
+/* ---------- motivos y premios (cola sin conexión) ---------- */
+let motDelta = 1;
+function openMot(name, delta, why) {
+  const ppl = LB.people || [];
+  if (!ppl.length) { alertBox('No tengo la lista del grupo en este móvil. Abre BLACK LIST una vez con cobertura antes de la cena.'); return; }
+  $('#motWho').innerHTML = ppl.map(p => `<option value="${esc(p.id)}" ${name && p.name.toLowerCase() === name.toLowerCase() ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  motDelta = delta || 1; $('#motWhy').value = why || ''; paintMot(); $('#dlgMot').showModal();
+}
+const paintMot = () => { $('#motUp').style.outline = motDelta > 0 ? '3px solid #fff' : ''; $('#motDown').style.outline = motDelta < 0 ? '3px solid #fff' : ''; };
+$('#motUp').onclick = () => { motDelta = 1; paintMot(); }; $('#motDown').onclick = () => { motDelta = -1; paintMot(); };
+$('#motCancel').onclick = () => $('#dlgMot').close();
+$('#motOk').onclick = () => {
+  const why = $('#motWhy').value.trim(); if (!why) { $('#motWhy').focus(); return; }
+  const p = (LB.people || []).find(x => x.id === $('#motWho').value);
+  const q = queue(); q.push({ pid: p.id, name: p.name, delta: motDelta, reason: '🍽️ ' + why, at: Date.now() }); ls.set('lb_cena_queue', q);
+  $('#dlgMot').close(); vib(30); render();
+};
+function alertBox(msg) { app.insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:var(--y)">${esc(msg)}</div>`); scrollTo(0, 0); }
+const motBar = () => { const q = queue();
+  return `<div class="row" style="margin:14px 0 0"><button class="btn" data-mot>📝 Apuntar motivo</button><button class="btn" data-go="pend">📤 Pendientes (${q.length})</button></div>`; };
+
+/* ---------- jugadores ---------- */
+function screenPlayers() {
+  const ppl = LB.people || [], sel = new Set(players.map(p => p.name.toLowerCase()));
+  app.innerHTML = `<div class="card"><h3>¿Quién juega?</h3><p class="muted" style="margin:0 0 10px">Toca para marcar. Puedes añadir invitados que no estén en la app.</p>
+    <div class="grid">${[...ppl.map(p => p.name), ...players.filter(p => !p.id).map(p => p.name)].filter((n, i, a) => a.indexOf(n) === i)
+      .map(n => `<button class="chip ${sel.has(n.toLowerCase()) ? 'on' : ''}" data-tog="${esc(n)}">${sel.has(n.toLowerCase()) ? '✓ ' : ''}${esc(n)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><input id="guest" placeholder="Invitado"><button class="btn" style="flex:0 0 auto;width:auto" id="addGuest">Añadir</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="all">Todos</button><button class="btn" id="none">Ninguno</button></div></div>
+    <button class="btn pri" data-go="menu" ${players.length < 3 ? 'disabled' : ''}>Listo (${players.length})</button>`;
+  app.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { const n = b.dataset.tog, i = players.findIndex(p => p.name.toLowerCase() === n.toLowerCase());
+    if (i >= 0) players.splice(i, 1); else players.push({ name: n, id: (ppl.find(p => p.name === n) || {}).id || null }); ls.set('lb_cena_players', players); screenPlayers(); });
+  $('#addGuest').onclick = () => { const n = $('#guest').value.trim(); if (n && !players.some(p => p.name.toLowerCase() === n.toLowerCase())) { players.push({ name: n, id: null }); ls.set('lb_cena_players', players); } screenPlayers(); };
+  $('#all').onclick = () => { players = ppl.map(p => ({ name: p.name, id: p.id })); ls.set('lb_cena_players', players); screenPlayers(); };
+  $('#none').onclick = () => { players = []; ls.set('lb_cena_players', players); screenPlayers(); };
+}
+
+/* ---------- menú ---------- */
+function screenMenu() {
+  app.innerHTML = `<p class="muted" style="margin:-6px 0 12px">${players.length} jugadores · <button class="link" data-go="players" style="padding:0">cambiar</button></p>
+    ${[['impostor', '🕵️ El impostor', 'Todos ven la misma palabra menos el impostor. Pistas en voz alta y a votar.'],
+       ['lobo', '🐺 Lobo con narrador', 'El móvil reparte los roles y el narrador lleva la partida.'],
+       ['ruleta', '🎡 Ruleta de retos', 'Le toca a alguien al azar y el móvil le pone un reto.']]
+      .map(([k, t, d]) => `<button class="card" data-go="${k}" style="display:block;width:100%;text-align:left;color:var(--txt);font:inherit;cursor:pointer"><div style="font-size:20px;font-weight:900">${t}</div><div class="muted">${d}</div></button>`).join('')}
+    ${motBar()}`;
+}
+
+/* ---------- pasar el móvil y ver en secreto ---------- */
+// Muestra «Pásale el móvil a X» → toca para ver → toca para tapar y pasar
+function secretRound(list, show, done, title) {
+  let i = 0;
+  const step = () => {
+    if (i >= list.length) { done(); return; }
+    const p = list[i];
+    app.innerHTML = `<p class="muted center">${esc(title)} · ${i + 1} de ${list.length}</p><div class="hide" id="h"><div><div class="muted">Pásale el móvil a</div><div class="big">${esc(p.name)}</div><div class="muted">Que nadie más mire. Toca para ver.</div></div></div>`;
+    $('#h').onclick = () => { vib(20);
+      $('#h').innerHTML = `<div style="width:100%">${show(p, i)}<button class="btn pri" id="nx" style="margin-top:16px">Tapar y pasar</button></div>`; $('#h').onclick = null;
+      $('#nx').onclick = () => { i++; step(); }; };
+  };
+  step();
+}
+
+/* ---------- 🕵️ impostor ---------- */
+const WORDS = [['Playa', 'Piscina'], ['Pizza', 'Hamburguesa'], ['Perro', 'Gato'], ['Avión', 'Helicóptero'], ['Cerveza', 'Sidra'], ['Fútbol', 'Rugby'], ['Boda', 'Bautizo'], ['Hospital', 'Farmacia'], ['Montaña', 'Volcán'],
+  ['Pintxo', 'Tapa'], ['Txoko', 'Sociedad'], ['Bicicleta', 'Patinete'], ['Café', 'Té'], ['Navidad', 'Nochevieja'], ['Discoteca', 'Bar'], ['Gimnasio', 'Piscina'], ['Policía', 'Bombero'], ['Sushi', 'Paella'],
+  ['Móvil', 'Tablet'], ['Cine', 'Teatro'], ['Lluvia', 'Nieve'], ['Coche', 'Moto'], ['Médico', 'Dentista'], ['Aeropuerto', 'Estación'], ['Vino', 'Kalimotxo'], ['Camping', 'Hotel'], ['Chocolate', 'Helado'],
+  ['Profesor', 'Alumno'], ['Barco', 'Submarino'], ['Concierto', 'Festival'], ['Zapatillas', 'Chanclas'], ['Supermercado', 'Mercado'], ['Peluquería', 'Barbería'], ['Tortilla', 'Croqueta'], ['Lavadora', 'Lavavajillas'],
+  ['Ajedrez', 'Parchís'], ['Mus', 'Póker'], ['Instagram', 'TikTok'], ['Netflix', 'YouTube'], ['Frontón', 'Pádel'], ['Surf', 'Esquí'], ['Fiestas del pueblo', 'Feria'], ['Abuela', 'Suegra'], ['Despertador', 'Reloj'],
+  ['Ducha', 'Bañera'], ['Sofá', 'Cama'], ['Barbacoa', 'Paellada'], ['Mascarilla', 'Bufanda'], ['Gafas', 'Lentillas'], ['Sol', 'Luna'], ['Vampiro', 'Zombi'], ['Pirata', 'Vikingo'], ['Mago', 'Payaso'], ['Biblioteca', 'Librería']];
+let IMP = null;
+function screenImpostor() {
+  const n = players.length, def = n >= 12 ? 2 : 1;
+  app.innerHTML = `<div class="card"><h2>🕵️ El impostor</h2><p class="muted">Todos reciben la misma palabra menos el impostor. Por turnos, cada uno dice <b>una palabra</b> relacionada (sin pasarse). Luego se vota a quién echar.</p>
+    <h3 style="margin-top:12px">Impostores</h3><div class="row"><button class="chip" data-ni="1">1</button><button class="chip" data-ni="2">2</button><button class="chip" data-ni="3">3</button></div>
+    <h3 style="margin-top:12px">El impostor recibe…</h3><div class="row"><button class="chip" data-mode="similar">Una palabra parecida</button><button class="chip" data-mode="nada">Nada (solo sabe que es impostor)</button></div></div>
+    <button class="btn pri" id="go">Repartir palabras</button>${motBar()}`;
+  let ni = def, mode = 'similar';
+  const paint = () => { app.querySelectorAll('[data-ni]').forEach(b => b.classList.toggle('on', +b.dataset.ni === ni)); app.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode)); };
+  app.querySelectorAll('[data-ni]').forEach(b => b.onclick = () => { ni = +b.dataset.ni; paint(); });
+  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; paint(); }); paint();
+  $('#go').onclick = () => {
+    const pair = shuffle(pick(WORDS)), imps = new Set(shuffle(players.map((_, i) => i)).slice(0, Math.min(ni, players.length - 2)));
+    IMP = { word: pair[0], other: pair[1], mode, imps, out: new Set(), order: shuffle(players.map((_, i) => i)) };
+    secretRound(players, (p, i) => IMP.imps.has(i)
+      ? (mode === 'nada' ? `<div class="big" style="color:var(--r)">Eres el IMPOSTOR</div><div class="muted">No sabes la palabra. Disimula.</div>` : `<div class="muted">Tu palabra es</div><div class="big">${esc(IMP.other)}</div>`)
+      : `<div class="muted">Tu palabra es</div><div class="big">${esc(IMP.word)}</div>`, impPlay, 'Palabras');
+  };
+}
+function impPlay() {
+  const alive = players.map((p, i) => ({ ...p, i })).filter(p => !IMP.out.has(p.i)), first = alive[rnd(alive.length)];
+  const impsLeft = [...IMP.imps].filter(i => !IMP.out.has(i)).length, others = alive.length - impsLeft;
+  if (!impsLeft || impsLeft >= others) { impEnd(!impsLeft); return; }
+  app.innerHTML = `<div class="card center"><h2>Ronda de pistas</h2><p>Empieza <b>${esc(first.name)}</b> y seguid en el sentido de las agujas del reloj.</p><p class="muted">Cada uno dice una palabra. Luego, a debatir y votar.</p></div>
+    <div class="card"><h3>¿A quién echáis? (${alive.length} en juego)</h3><div class="grid">${players.map((p, i) => `<button class="chip ${IMP.out.has(i) ? 'dead' : ''}" data-out="${i}" ${IMP.out.has(i) ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}</div></div>
+    <button class="btn" id="rev">Revelar todo y terminar</button>${motBar()}`;
+  app.querySelectorAll('[data-out]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.out; if (!confirm(`¿Echar a ${players[i].name}?`)) return;
+    IMP.out.add(i); const was = IMP.imps.has(i); vib(was ? [60, 40, 60] : 200);
+    app.innerHTML = `<div class="card center"><div class="big">${esc(players[i].name)}</div><div class="big" style="color:${was ? 'var(--g)' : 'var(--r)'}">${was ? '¡ERA IMPOSTOR!' : 'era inocente…'}</div></div><button class="btn pri" id="nx">Seguir</button>`;
+    $('#nx').onclick = impPlay; });
+  $('#rev').onclick = () => impEnd(null);
+}
+function impEnd(townWins) {
+  const names = [...IMP.imps].map(i => players[i].name);
+  app.innerHTML = `<div class="card center"><h2>${townWins === null ? 'Fin' : townWins ? '🎉 ¡Gana el grupo!' : '🕵️ ¡Ganan los impostores!'}</h2>
+    <p>La palabra era <b>${esc(IMP.word)}</b>${IMP.mode === 'similar' ? ` y los impostores tenían <b>${esc(IMP.other)}</b>` : ''}.</p><p>Impostor${names.length > 1 ? 'es' : ''}: <b>${esc(names.join(', '))}</b></p></div>
+    <div class="card"><h3>¿Premios o castigos?</h3>${names.map(n => `<div class="row" style="margin:0 0 8px"><button class="btn g" data-prem="${esc(n)}">🏆 Premio a ${esc(n)}</button><button class="btn r" data-cast="${esc(n)}">▲ Castigo a ${esc(n)}</button></div>`).join('')}</div>
+    <div class="row"><button class="btn" data-go="impostor">Otra partida</button><button class="btn pri" data-go="menu">Menú</button></div>`;
+  app.querySelectorAll('[data-prem]').forEach(b => b.onclick = () => openMot(b.dataset.prem, -1, 'Ganó en El impostor'));
+  app.querySelectorAll('[data-cast]').forEach(b => b.onclick = () => openMot(b.dataset.cast, 1, 'Pillado de impostor'));
+}
+
+/* ---------- 🔊 voz del narrador (síntesis de voz del móvil; sin conexión necesita la voz en español descargada) ---------- */
+let vozOn = ls.get('lb_cena_voz', true), lastSpoken = '';
+const hasTTS = 'speechSynthesis' in window;
+function speak(t) {
+  lastSpoken = t; if (!vozOn || !hasTTS) return;
+  const txt = String(t).replace(/<[^>]*>/g, ' ').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+  try {
+    // En Chrome Android, cancel() justo antes de speak() a veces se come la frase nueva: se espera un poco
+    const busy = speechSynthesis.speaking || speechSynthesis.pending; if (busy) speechSynthesis.cancel();
+    const go = () => {
+      const u = new SpeechSynthesisUtterance(txt), vs = speechSynthesis.getVoices();
+      u.lang = 'es-ES'; u.rate = 0.92; u.volume = 1;
+      const v = vs.find(v => /^es[-_]ES/i.test(v.lang) && v.localService) || vs.find(v => /^es[-_]ES/i.test(v.lang)) || vs.find(v => /^es/i.test(v.lang));
+      if (v) u.voice = v;
+      u.onerror = e => vozErr(e.error || 'desconocido');
+      speechSynthesis.resume(); speechSynthesis.speak(u);
+    };
+    busy ? setTimeout(go, 150) : go();
+  } catch (e) { vozErr(e.message); }
+}
+function vozErr(m) { const d = document.getElementById('vozMsg'); if (d) d.textContent = '⚠️ La voz ha fallado: ' + m; }
+function vozInfo() {
+  if (!hasTTS) return 'Este navegador no tiene voz. Abre la app en Chrome (no desde el gestor de archivos ni desde WhatsApp).';
+  const vs = speechSynthesis.getVoices(), es = vs.filter(v => /^es/i.test(v.lang));
+  return vs.length ? `${es.length} voz/voces en español${es.length ? ' (' + es.slice(0, 2).map(v => v.name + (v.localService ? ', sin conexión' : ', necesita internet')).join(' · ') + ')' : ''}.` : 'El móvil aún no ha cargado las voces; pulsa «Probar voz».';
+}
+const vozBar = () => hasTTS ? `<div class="row" style="margin:0 0 10px"><button class="btn" data-voz>${vozOn ? '🔊 Voz activada' : '🔇 Voz apagada'}</button><button class="btn" data-rep ${vozOn ? '' : 'disabled'}>🔁 Repetir</button></div>` : '';
+app.addEventListener('click', e => {
+  const v = e.target.closest('[data-voz]'); if (v) { vozOn = !vozOn; ls.set('lb_cena_voz', vozOn); if (!vozOn && hasTTS) speechSynthesis.cancel();
+    app.querySelectorAll('[data-voz]').forEach(b => b.textContent = vozOn ? '🔊 Voz activada' : '🔇 Voz apagada'); app.querySelectorAll('[data-rep]').forEach(b => b.disabled = !vozOn); if (vozOn) speak(lastSpoken || 'Voz activada'); return; }
+  if (e.target.closest('[data-rep]')) speak(lastSpoken);
+});
+if (hasTTS) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { const d = document.getElementById('vozMsg'); if (d && !/fallado|oído/.test(d.textContent)) d.textContent = vozInfo(); }; }
+
+/* ---------- 🐺 lobo con narrador ---------- */
+let L = null;
+const LROLES = { lobo: '🐺 Lobo', vidente: '🔮 Vidente', bruja: '🧪 Bruja', cazador: '🏹 Cazador', aldeano: '🧑‍🌾 Aldeano' };
+function screenLobo() {
+  const n = players.length, w = n >= 12 ? 3 : n >= 8 ? 2 : 1;
+  app.innerHTML = `<div class="card"><h2>🐺 Lobo con narrador</h2><p class="muted">Una persona hace de <b>narrador</b> y no juega: lleva el móvil y lee lo que pone. Quítala de la lista de jugadores si está marcada.</p>
+    ${hasTTS ? '<p class="muted">🔊 El móvil puede leer la partida en voz alta. El narrador solo toca «Siguiente» y elige en pantalla; lo secreto (vidente y bruja) no se lee.</p>' : ''}
+    <p>Con ${n} jugadores: <b>${w} lobo${w > 1 ? 's' : ''}</b>${n >= 5 ? ', vidente' : ''}${n >= 7 ? ', bruja' : ''}${n >= 8 ? ', cazador' : ''} y el resto aldeanos.</p></div>
+    ${vozBar()}<button class="btn" id="vozTest" style="margin:0 0 6px">🔈 Probar voz</button><p class="muted" id="vozMsg" style="margin:0 0 12px;font-size:14px">${vozInfo()}</p><button class="btn pri" id="go" ${n < 5 ? 'disabled' : ''}>Repartir roles</button>${n < 5 ? '<p class="muted center">Hacen falta al menos 5.</p>' : ''}${motBar()}`;
+  $('#vozTest').onclick = () => { if (!vozOn) { vozOn = true; ls.set('lb_cena_voz', true); app.querySelectorAll('[data-voz]').forEach(b => b.textContent = '🔊 Voz activada'); }
+    speak('Hola. Soy el narrador. Cae la noche en el pueblo.'); setTimeout(() => { const d = $('#vozMsg'); if (d && !/fallado/.test(d.textContent)) d.textContent = vozInfo() + ' ¿Se ha oído? Si no, sube el volumen multimedia.'; }, 600); };
+  $('#go').onclick = () => {
+    const r = Array(w).fill('lobo'); if (n >= 5) r.push('vidente'); if (n >= 7) r.push('bruja'); if (n >= 8) r.push('cazador'); while (r.length < n) r.push('aldeano');
+    const roles = shuffle(r); L = { roles, alive: players.map(() => true), night: 1, heal: true, poison: true, log: [] };
+    secretRound(players, (p, i) => `<div class="muted">Tu rol es</div><div class="big">${LROLES[roles[i]]}</div>${roles[i] === 'lobo' && w > 1 ? `<div class="muted">Los otros lobos: ${esc(players.filter((_, j) => j !== i && roles[j] === 'lobo').map(x => x.name).join(', '))}</div>` : ''}`,
+      loboNight, 'Roles');
+  };
+}
+const lAlive = f => players.map((p, i) => ({ ...p, i })).filter(p => L.alive[p.i] && (!f || f(p)));
+function lWin() { const al = lAlive(), w = al.filter(p => L.roles[p.i] === 'lobo').length; return w === 0 ? 'pueblo' : w >= al.length - w ? 'lobos' : null; }
+function lPick(title, list, cb, skip, voice) {
+  if (voice) speak(voice);
+  app.innerHTML = `${voice ? vozBar() : ''}<div class="card"><h3>${title}</h3><div class="grid">${list.map(p => `<button class="chip" data-p="${p.i}">${esc(p.name)}</button>`).join('')}</div>${skip ? `<button class="btn" id="sk" style="margin-top:10px">${skip}</button>` : ''}</div>`;
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => cb(+b.dataset.p)); if (skip) $('#sk').onclick = () => cb(null);
+}
+function loboNight() {
+  const say = (t, next) => { speak(t); app.innerHTML = `${vozBar()}<div class="card"><h3>🌙 Noche ${L.night} · ${vozOn && hasTTS ? 'el móvil lo dice' : 'el narrador lee'}</h3><div style="font-size:20px;font-weight:800;line-height:1.35">${t}</div></div><button class="btn pri" id="nx">Siguiente</button>`; $('#nx').onclick = next; };
+  let victim = null, saved = false, poisoned = null;
+  const hasRole = r => lAlive(p => L.roles[p.i] === r).length > 0;
+  say('Cae la noche. Todos cerrad los ojos.', () => say('🐺 Lobos, abrid los ojos y elegid en silencio a vuestra víctima.', () =>
+    lPick('🐺 ¿A quién devoran los lobos?', lAlive(p => L.roles[p.i] !== 'lobo'), v => { victim = v;
+      say('🐺 Lobos, cerrad los ojos.', () => vid()); })));
+  const vid = () => hasRole('vidente') ? say('🔮 Vidente, abre los ojos y señala a alguien.', () =>
+    lPick('🔮 ¿A quién señala la vidente?', lAlive(p => L.roles[p.i] !== 'vidente'), s => {
+      app.innerHTML = `<div class="card center"><p class="muted">Enséñale esto a la vidente</p><div class="big">${esc(players[s].name)}</div><div class="big" style="color:${L.roles[s] === 'lobo' ? 'var(--r)' : 'var(--g)'}">${L.roles[s] === 'lobo' ? 'ES LOBO' : 'no es lobo'}</div></div><button class="btn pri" id="nx">Vidente, cierra los ojos</button>`;
+      $('#nx').onclick = () => { speak('Vidente, cierra los ojos.'); bru(); }; })) : bru();
+  const bru = () => hasRole('bruja') && (L.heal || L.poison) ? say('🧪 Bruja, abre los ojos.', () => {
+      app.innerHTML = `<div class="card"><h3>🧪 Enséñale esto a la bruja</h3><p style="font-size:18px">Esta noche los lobos atacan a <b>${esc(players[victim].name)}</b>.</p>
+        ${L.heal ? '<button class="btn g" id="sv" style="margin:0 0 8px">Usar poción de vida (salvarle)</button>' : ''}${L.poison ? '<button class="btn r" id="pz" style="margin:0 0 8px">Usar veneno</button>' : ''}<button class="btn" id="nd">No hacer nada</button></div>`;
+      if (L.heal) $('#sv').onclick = () => { saved = true; L.heal = false; dawn(); };
+      if (L.poison) $('#pz').onclick = () => lPick('☠️ ¿A quién envenena?', lAlive(p => L.roles[p.i] !== 'bruja'), z => { poisoned = z; L.poison = false; dawn(); }, 'Mejor no');
+      $('#nd').onclick = dawn; }) : dawn();
+  const dawn = () => {
+    const dead = []; if (victim != null && !saved) dead.push(victim); if (poisoned != null && !dead.includes(poisoned)) dead.push(poisoned);
+    speak('Amanece. Todos abrid los ojos. ' + (dead.length ? 'Esta noche ' + (dead.length > 1 ? 'han muerto ' : 'ha muerto ') + dead.map(i => players[i].name + ', que era ' + LROLES[L.roles[i]].replace(/^\S+\s/, '')).join(', y ') + '.' : '¡Esta noche no ha muerto nadie!'));
+    dead.forEach(i => L.alive[i] = false); L.log.push(`Noche ${L.night}: ${dead.length ? dead.map(i => players[i].name).join(', ') : 'nadie'}`);
+    app.innerHTML = `${vozBar()}<div class="card center"><h3>☀️ Amanece</h3>${dead.length ? dead.map(i => `<div class="big">${esc(players[i].name)}</div><div class="muted">era ${LROLES[L.roles[i]]}</div>`).join('') : '<div class="big">¡Esta noche no ha muerto nadie!</div>'}</div><button class="btn pri" id="nx">Seguir</button>`;
+    $('#nx').onclick = () => hunter(dead, loboDay);
+  };
+}
+function hunter(dead, next) {
+  const h = dead.find(i => L.roles[i] === 'cazador');
+  if (h == null || lWin()) { lWin() ? loboEnd() : next(); return; }
+  lPick(`🏹 ${esc(players[h].name)} era el cazador: ¿a quién se lleva?`, lAlive(), t => { L.alive[t] = false; speak(`El cazador se lleva a ${players[t].name}, que era ${LROLES[L.roles[t]].replace(/^\S+\s/, '')}.`);
+    app.innerHTML = `<div class="card center"><div class="big">${esc(players[t].name)}</div><div class="muted">era ${LROLES[L.roles[t]]}</div></div><button class="btn pri" id="nx">Seguir</button>`;
+    $('#nx').onclick = () => hunter([t], next); }, null, `${players[h].name} era el cazador. Antes de morir, dispara: ¿a quién se lleva?`);
+}
+function loboDay() {
+  if (lWin()) { loboEnd(); return; }
+  lPick(`☀️ Día ${L.night}: debatid y votad. ¿A quién echa el pueblo?`, lAlive(), out => {
+    if (out == null) { L.night++; loboNight(); return; }
+    L.alive[out] = false; L.log.push(`Día ${L.night}: ${players[out].name}`); vib(200);
+    speak(`El pueblo ha decidido. ${players[out].name} queda fuera. Era ${LROLES[L.roles[out]].replace(/^\S+\s/, '')}.`);
+    app.innerHTML = `<div class="card center"><div class="big">${esc(players[out].name)}</div><div class="muted">era ${LROLES[L.roles[out]]}</div></div><button class="btn pri" id="nx">Seguir</button>`;
+    $('#nx').onclick = () => hunter([out], () => { if (lWin()) loboEnd(); else { L.night++; loboNight(); } });
+  }, 'Empate: nadie sale', `Es de día. Quedan ${lAlive().length} jugadores. Debatid quién creéis que es lobo y votad a mano alzada. El narrador marca a quién echáis.`);
+}
+function loboEnd() {
+  const w = lWin(), wolves = players.filter((_, i) => L.roles[i] === 'lobo').map(p => p.name);
+  const losers = players.filter((_, i) => (L.roles[i] === 'lobo') !== (w === 'lobos')).map(p => p.name);
+  speak(`${w === 'lobos' ? '¡Ganan los lobos!' : '¡Gana el pueblo!'} Los lobos eran ${wolves.join(', y ')}.`);
+  app.innerHTML = `<div class="card center"><h2>${w === 'lobos' ? '🐺 ¡Ganan los lobos!' : '🧑‍🌾 ¡Gana el pueblo!'}</h2><p>Los lobos eran: <b>${esc(wolves.join(', '))}</b></p><p class="muted">${esc(L.log.join(' · '))}</p></div>
+    <div class="card"><h3>¿Premios o castigos?</h3><p class="muted" style="margin:0 0 8px">Perdedores: ${esc(losers.join(', '))}</p>
+    <div class="grid">${losers.map(n => `<button class="chip" data-cast="${esc(n)}">▲ ${esc(n)}</button>`).join('')}</div></div>
+    <div class="row"><button class="btn" data-go="lobo">Otra partida</button><button class="btn pri" data-go="menu">Menú</button></div>`;
+  app.querySelectorAll('[data-cast]').forEach(b => b.onclick = () => openMot(b.dataset.cast, 1, 'Perdió en Lobo y pueblo (cena)'));
+}
+
+/* ---------- 🎡 ruleta de retos ---------- */
+const RETOS = [
+  'Canta un villancico entero… pero con voz de ópera.', 'Haz de Olentzero: entra en escena con tu mejor «Ho, ho, ho» y reparte un abrazo.',
+  'Pon voz de presentador de la tele y anuncia el próximo plato como si fuera la final de un concurso.', 'Brinda por la persona de tu derecha con un discurso de 20 segundos, muy emocionado.',
+  'Haz tu mejor imitación del cuñado en la cena de Nochebuena.', 'Baila 15 segundos como si sonara tu canción favorita.',
+  'Di un piropo navideño a cada persona de la mesa (estilo «eres más dulce que el turrón»).', 'Tararea una canción y que el resto adivine cuál es.',
+  'Cuenta el mejor regalo que te han hecho nunca… con todo lujo de detalles.', 'Haz de reno durante una ronda: cada vez que hables, termina con un «¡jo, jo!».',
+  'Pon cara de foto de grupo y que alguien te haga la foto más épica de la noche.', 'Imita a alguien de la mesa hasta que lo adivinen (con cariño).',
+  'Cuenta el chiste más malo que sepas. Si nadie se ríe, cuenta otro.', 'Haz un anuncio de colonia de Navidad con un objeto de la mesa.',
+  'Inventa un villancico de 4 versos sobre quien tengas enfrente.', 'Propón un brindis por algo que haya salido bien este año.',
+  'Haz de camarero elegante durante 5 minutos: servilleta en el brazo incluida.', 'Habla como un abuelo contando batallitas hasta tu próximo turno.',
+  'Haz la mejor pose de estatua navideña y aguanta 20 segundos sin reírte.', 'Cuenta la anécdota más graciosa que hayas vivido con alguien de esta mesa.',
+  'Elige a un compañero y haced un dúo de villancico.', 'Desea feliz Navidad a la mesa en el idioma más raro que te sepas.',
+  'Haz la entrada triunfal al salón como si fueras una estrella del rock.', 'Di tres propósitos de Año Nuevo, cuanto más absurdos mejor.',
+  'Narra como un locutor de fútbol lo que está haciendo la persona de tu izquierda.', 'Ponte algo en la cabeza a modo de corona de Navidad hasta el postre.',
+  'Imita a un famoso dando las campanadas; si lo adivinan, premio.', 'Haz un cumplido exagerado a la comida y al cocinero.',
+  'Cuenta cómo sería tu Navidad perfecta en 30 segundos.', 'Haz una reverencia a cada persona de la mesa y llámales «majestad».',
+  '🍀 ¡Te libras! Elige tú a quién le toca girar.', '🎁 ¡Regalo! Elige a alguien y dile algo bonito que nunca le hayas dicho.', '🏆 Premio: la mesa decide si te bajas un punto.'];
+function screenRuleta() {
+  app.innerHTML = `<div class="card center"><h2>🎡 Ruleta de retos</h2><div id="who" class="big" style="min-height:44px">¿A quién le toca?</div><div id="reto" style="font-size:20px;font-weight:800;min-height:60px"></div></div>
+    <button class="btn y" id="spin">Girar</button><div class="row" style="margin-top:10px"><button class="btn r" id="fail" disabled>▲ No lo cumple</button><button class="btn g" id="prem" disabled>🏆 Premio</button></div>${motBar()}`;
+  let cur = null;
+  $('#spin').onclick = async () => {
+    $('#spin').disabled = true; $('#reto').textContent = '';
+    for (let k = 0; k < 18; k++) { $('#who').textContent = pick(players).name; await new Promise(r => setTimeout(r, 40 + k * 12)); }
+    cur = pick(players); $('#who').textContent = cur.name; vib(80);
+    const r = pick(RETOS); $('#reto').textContent = r; $('#spin').disabled = false; $('#fail').disabled = $('#prem').disabled = !cur.id; $('#spin').textContent = 'Otra vez';
+    $('#fail').onclick = () => openMot(cur.name, 1, `No cumplió el reto: ${r}`);
+    $('#prem').onclick = () => openMot(cur.name, -1, `Premio en la ruleta: ${r}`);
+  };
+}
+
+/* ---------- pendientes ---------- */
+function screenPend() {
+  const q = queue();
+  app.innerHTML = `<div class="card"><h3>📤 Pendientes de subir (${q.length})</h3><p class="muted" style="margin:0 0 10px">Se suben solos a BLACK LIST al abrir la app con cobertura. Las bajadas (▼) necesitan los ✅ de siempre, salvo si se suben desde el móvil del máster.</p>
+    ${q.map((x, k) => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span style="flex:1"><b style="color:${x.delta > 0 ? 'var(--r)' : 'var(--g)'}">${x.delta > 0 ? '▲' : '▼'}</b> <b>${esc(x.name)}</b> · ${esc(x.reason)}</span><button class="link" data-del="${k}">Quitar</button></div>`).join('') || '<p class="muted">Nada pendiente.</p>'}</div>
+    <button class="btn pri" data-go="menu">Volver</button>`;
+  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = queue(); x.splice(+b.dataset.del, 1); ls.set('lb_cena_queue', x); screenPend(); });
+}
+
+/* ---------- navegación ---------- */
+const SCREENS = { players: screenPlayers, menu: screenMenu, impostor: screenImpostor, lobo: screenLobo, ruleta: screenRuleta, pend: screenPend };
+function go(k) { (SCREENS[k] || screenMenu)(); scrollTo(0, 0); }
+function render() { const t = app.dataset.screen || 'menu'; if (t === 'pend') screenPend(); }
+app.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { app.dataset.screen = g.dataset.go; go(g.dataset.go); return; }
+  if (e.target.closest('[data-mot]')) openMot(); });
+$('#goApp').onclick = () => { location.href = './'; };
+if (!(LB.people || []).length) app.insertAdjacentHTML('beforebegin', `<div class="card" style="border-color:var(--y)">⚠️ No tengo la lista del grupo en este móvil. Abre BLACK LIST una vez con cobertura antes de la cena. Mientras, puedes añadir jugadores a mano.</div>`);
+go(players.length >= 3 ? 'menu' : 'players');
+}
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

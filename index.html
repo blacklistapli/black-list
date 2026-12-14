@@ -434,6 +434,13 @@ details.sec>div{padding:0 0 14px}
   window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; if (/permission|offline|network|unavailable/i.test(r.code || r.message || '')) return; show(r.stack ? r.stack.split('\n').slice(0, 2).join(' · ') : r.message || r); });
 })();
 </script>
+<script>
+// Sin conexión, la app normal no puede cargar: ofrecer el modo cena
+if (!navigator.onLine) document.addEventListener('DOMContentLoaded', () => {
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:50;background:#7c2d12;color:#fff;border-radius:14px;padding:12px 14px;font:15px/1.35 system-ui;box-shadow:0 6px 20px #0008';
+  d.innerHTML = '📵 Sin conexión. <a href="./cena.html" style="color:#fff;font-weight:800">Abrir el modo cena</a>'; document.body.appendChild(d);
+});
+</script>
 <script type="module">
 /* ======================= utilidades ======================= */
 const C = window.LB_CONFIG || {};
@@ -1286,6 +1293,9 @@ function renderListas() {
 function renderEventos() {
   const t = today(); let act = '';
   const mineCards = myCards();
+  act += `<div class="evcard" style="border-color:#f97316"><div class="evt"><span>🍽️ Modo cena</span><span class="tag" style="color:#fb923c">SIN COBERTURA</span></div>
+    <p class="muted" style="margin:4px 0 10px">Juegos para la mesa con un solo móvil que se va pasando: el impostor, lobo con narrador y ruleta de retos. Funciona sin conexión; los motivos que apuntéis se suben solos al volver la cobertura.${ls.get('lb_cena_queue', []).length ? ` <b>Pendientes: ${ls.get('lb_cena_queue', []).length}</b>` : ''}</p>
+    <a class="btn pri" href="./cena.html" style="display:block;text-align:center;text-decoration:none">Abrir modo cena</a></div>`;
   act += arcadePanel();
   act += loboPanel();
   if (mineCards.length) act += cardBanner(true);
@@ -1955,6 +1965,27 @@ function updateBadge() {
   b.hidden = !left; b.textContent = left;
 }
 
+/* ---------- 🍽️ Modo cena (cena.html): lista del grupo para usar sin cobertura y subida de lo apuntado ---------- */
+let cenaSaved = '';
+function cenaSync() {
+  const people = activePeople().map(p => ({ id: p.id, name: p.name })), key = JSON.stringify(people);
+  if (key !== cenaSaved) { cenaSaved = key; ls.set('lb_cena', { group: me.group || '', people, at: Date.now() }); }
+  const q = ls.get('lb_cena_queue', []);
+  if (!q.length || !navigator.onLine || cenaSync.busy) return;
+  cenaSync.busy = true;
+  (async () => {
+    let ok = 0; const left = [];
+    for (const x of q) {
+      const pid = state.people[x.pid] ? x.pid : personOfName(x.name);
+      if (!pid) { left.push(x); continue; }
+      try { await store.put('events', uid(), { personId: pid, delta: x.delta > 0 ? 1 : -1, reason: x.reason, by: (me.name || '') + ' (cena)', byUid: store.voter, at: x.at || Date.now(), ...(x.delta < 0 && !isMaster() ? { pending: true } : {}) }); ok++; }
+      catch (e) { console.error(e); left.push(x); }
+    }
+    ls.set('lb_cena_queue', left); cenaSync.busy = false;
+    if (ok) { toast(`🍽️ Subidos ${ok} motivo${ok === 1 ? '' : 's'} de la cena`); say(`🍽️ Se han subido ${ok} motivo${ok === 1 ? '' : 's'} apuntados en la cena. Mirad Listas.`); }
+  })();
+}
+window.addEventListener('online', () => store && cenaSync());
 function updateEvBadge() {
   const b = $('#eBadge'); if (!store) { b.hidden = true; return; }
   const cwk = lastClosedWeek();
@@ -1973,7 +2004,7 @@ function render() {
   else renderChat();
   { const lg = currentLobo() || lastLobo(); if (lg && !state.lobo[lg].endedAt) loboAnnounce(loboState(lg)); }
   bombAnnounce();
-  updateBadge(); updateChatBadge(); updateEvBadge();
+  updateBadge(); updateChatBadge(); updateEvBadge(); cenaSync();
   if ($('#dlgHist').open && openHist) showHist(openHist);
   if ($('#dlgSettings').open) { renderPeopleList(); renderMemberList(); renderEvPanel(); renderQBank(); }
   if ($('#dlgPropose').open) renderMyProps();
@@ -3227,7 +3258,7 @@ function enter(create) {
   start();
 }
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(console.error);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(console.error);
 const qg = new URLSearchParams(location.search).get('g');
 if (!me.name || (SHARED && (!me.group || (qg && qg !== me.group)))) welcome(); else start();
 
