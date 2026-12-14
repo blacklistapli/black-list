@@ -436,7 +436,8 @@ details.sec>div{padding:0 0 14px}
 </script>
 <script>
 // Sin conexión, la app normal no puede cargar: ofrecer el modo cena
-if (!navigator.onLine) document.addEventListener('DOMContentLoaded', () => {
+let lbCenaMaster = false; try { lbCenaMaster = !!(JSON.parse(localStorage.getItem('lb_cena') || '{}').master); } catch {}
+if (!navigator.onLine && lbCenaMaster) document.addEventListener('DOMContentLoaded', () => {
   const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:50;background:#7c2d12;color:#fff;border-radius:14px;padding:12px 14px;font:15px/1.35 system-ui;box-shadow:0 6px 20px #0008';
   d.innerHTML = '📵 Sin conexión. <a href="./cena.html" style="color:#fff;font-weight:800">Abrir el modo cena</a>'; document.body.appendChild(d);
 });
@@ -1293,7 +1294,7 @@ function renderListas() {
 function renderEventos() {
   const t = today(); let act = '';
   const mineCards = myCards();
-  act += `<div class="evcard" style="border-color:#f97316"><div class="evt"><span>🍽️ Modo cena</span><span class="tag" style="color:#fb923c">SIN COBERTURA</span></div>
+  if (isMaster()) act += `<div class="evcard" style="border-color:#f97316"><div class="evt"><span>🍽️ Modo cena</span><span class="tag" style="color:#fb923c">SIN COBERTURA</span></div>
     <p class="muted" style="margin:4px 0 10px">Juegos para la mesa con un solo móvil que se va pasando: el impostor, lobo con narrador y ruleta de retos. Funciona sin conexión; los motivos que apuntéis se suben solos al volver la cobertura.${ls.get('lb_cena_queue', []).length ? ` <b>Pendientes: ${ls.get('lb_cena_queue', []).length}</b>` : ''}</p>
     <a class="btn pri" href="./cena.html" style="display:block;text-align:center;text-decoration:none">Abrir modo cena</a></div>`;
   act += arcadePanel();
@@ -1968,8 +1969,10 @@ function updateBadge() {
 /* ---------- 🍽️ Modo cena (cena.html): lista del grupo para usar sin cobertura y subida de lo apuntado ---------- */
 let cenaSaved = '';
 function cenaSync() {
+  // Solo el máster puede usar el modo cena: en los demás móviles no se guarda la lista
+  if (!isMaster()) { if (cenaSaved !== 'no') { cenaSaved = 'no'; try { localStorage.removeItem('lb_cena'); } catch {} } return; }
   const people = activePeople().map(p => ({ id: p.id, name: p.name })), key = JSON.stringify(people);
-  if (key !== cenaSaved) { cenaSaved = key; ls.set('lb_cena', { group: me.group || '', people, at: Date.now() }); }
+  if (key !== cenaSaved) { cenaSaved = key; ls.set('lb_cena', { group: me.group || '', master: true, people, at: Date.now() }); }
   const q = ls.get('lb_cena_queue', []);
   if (!q.length || !navigator.onLine || cenaSync.busy) return;
   cenaSync.busy = true;

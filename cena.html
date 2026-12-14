@@ -331,8 +331,12 @@ function render() { const t = app.dataset.screen || 'menu'; if (t === 'pend') sc
 app.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { app.dataset.screen = g.dataset.go; go(g.dataset.go); return; }
   if (e.target.closest('[data-mot]')) openMot(); });
 $('#goApp').onclick = () => { location.href = './'; };
+if (!LB.master) {
+  app.innerHTML = `<div class="card center"><div class="big">🔒</div><p style="font-size:18px;font-weight:800">El modo cena solo lo puede usar el máster.</p><p class="muted">Si eres el máster, abre BLACK LIST una vez con cobertura en este móvil y vuelve a entrar.</p></div>`;
+} else {
 if (!(LB.people || []).length) app.insertAdjacentHTML('beforebegin', `<div class="card" style="border-color:var(--y)">⚠️ No tengo la lista del grupo en este móvil. Abre BLACK LIST una vez con cobertura antes de la cena. Mientras, puedes añadir jugadores a mano.</div>`);
 go(players.length >= 3 ? 'menu' : 'players');
+}
 }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
