@@ -753,7 +753,7 @@ const CARDS = {
   juez: { e: '👑', n: 'Juez por un día', d: () => 'Durante 24 h tus mazazos valen doble.', target: null },
   caos: { e: '🌪️', n: 'Caos', d: () => 'Lánzala: +1 en Motivos a alguien al azar del grupo.', target: null },
   votodoble: { e: '🗳️', n: 'Voto doble', d: () => 'Úsala un día de preguntas: tus votos de hoy cuentan por dos.', target: null, qday: true },
-  comodin: { e: '🎰', n: 'Comodín', d: () => '+3 puntos para ti en Preguntas.', target: null },
+  comodin: { e: '🎰', n: 'Comodín', d: () => '−3 puntos para ti en Preguntas.', target: null },
   anular: { e: '🙈', n: 'Voto anulado', d: () => 'Úsala un día de preguntas: elige a alguien y hoy sus votos no cuentan.', target: 'others', qday: true },
   ruleta: { e: '🎡', n: 'Ruleta', d: () => 'A cara o cruz: o te bajas 2 o te subes 2 en Motivos.', target: null },
   rebobinar: { e: '⏪', n: 'Rebobinar', d: () => 'Anula el último ▲ que te pusieron en Motivos.', target: null },
@@ -1011,7 +1011,7 @@ function calcPreguntas() {
   for (let d = ABSENT_FROM; d < t || (closedToday && d === t); d = addDays(d, 1))
     for (const n of new Set(absentees(d).map(a => normName(a.name)))) { const pid = personOfName(n); if (pid) total[pid] = (total[pid] || 0) + ABSENT_PTS; }   // +3 como máximo al día
   for (const c of Object.values(state.cards)) if (c.type === 'comodin' && c.used && (c.usedAt || 0) >= resetAt('resetPreguntasAt')) {
-    const pid = personOfName(c.toName); if (pid) total[pid] = (total[pid] || 0) + 3;
+    const pid = personOfName(c.toName); if (pid) total[pid] = Math.max(0, (total[pid] || 0) - 3);   // −3 en Preguntas
   }
   for (const P of Object.values(state.arcadePrize)) if (P.type === 'bajar' && P.scope === 'preg' && (P.at || 0) >= resetAt('resetPreguntasAt')) {
     const pid = personOfName(P.name); if (pid) total[pid] = Math.max(0, (total[pid] || 0) - 2);
@@ -1875,7 +1875,7 @@ const CARD_INFO = {
   limpieza: ['común', 'Eliges a alguien (también puedes elegirte a ti) y le quitas 1 o 2 puntos de Motivos. La cantidad viene en la carta.'],
   francotirador: ['común', 'Eliges a otra persona y le sumas +1 en Motivos.'],
   votodoble: ['común', 'Solo en día de preguntas, antes de las 20:00. Tus votos de ese día cuentan por dos.'],
-  comodin: ['común', 'Te suma +3 puntos en Preguntas (ojo: los puntos acercan a la lista negra).'],
+  comodin: ['común', 'Te quita 3 puntos en Preguntas (nunca baja de 0).'],
   ruleta: ['común', 'A cara o cruz: o te bajas 2 o te subes 2 en Motivos. El resultado se anuncia en el chat.'],
   rebobinar: ['común', 'Anula el último ▲ que te pusieron en Motivos (te baja 1). Si nadie te había puesto ninguno, no hace nada.'],
   intercambio: ['rara', 'Te cambias los puntos de Motivos con quien elijas: tú te quedas los suyos y él los tuyos. Si esa persona tiene inmunidad o está congelada, no funciona.'],
@@ -2670,7 +2670,7 @@ async function useCard(id) {
   const what = c.type === 'limpieza' ? `quitar ${c.amount || 1} a ${pname(target)}` : c.type === 'francotirador' ? `sumar +1 a ${pname(target)}`
     : c.type === 'intercambio' ? `cambiar tus puntos con ${pname(target)}` : c.type === 'inmunidad' ? `activar ${c.days || 2} días de inmunidad`
     : c.type === 'juez' ? 'ser juez 24 h (mazazos dobles)' : c.type === 'votodoble' ? 'que hoy tus votos cuenten doble'
-    : c.type === 'comodin' ? 'sumarte +3 en Preguntas' : c.type === 'anular' ? `anular hoy los votos de ${pname(target)}`
+    : c.type === 'comodin' ? 'quitarte 3 puntos en Preguntas' : c.type === 'anular' ? `anular hoy los votos de ${pname(target)}`
     : c.type === 'ruleta' ? 'jugarte ±2 a cara o cruz' : c.type === 'rebobinar' ? 'anular el último ▲ que te pusieron' : c.type === 'espia' ? `ver a quién vota hoy ${pname(target)}`
     : c.type === 'congelar' ? `congelar 24 h a ${pname(target)}` : c.type === 'espejo' ? 'activar el espejo 48 h' : c.type === 'ladron' ? 'robarle la carta a alguien' : 'lanzar el caos';
   if (!await askConfirm(`${C.e} ¿Usar la carta para ${what}?`)) return;
@@ -2686,7 +2686,7 @@ async function useCard(id) {
     if (c.type === 'espia') { say(`🕵️ Alguien está espiando los votos de hoy de @${pname(target)}…`); toast('🕵️ Mira en Hoy a quién vota'); render(); return; }
     const blocked = target && (c.type === 'francotirador' || c.type === 'caos' || c.type === 'intercambio') && immuneNow(target);
     const msg = c.type === 'caos' ? `🎲 ${me.name} ha lanzado ${C.e} Caos… ¡+1 para @${pname(target)}!`
-      : `🎲 ${me.name} ha usado ${C.e} ${C.n}${target ? ` con @${pname(target)}` : ''}${c.type === 'limpieza' ? ` (−${c.amount || 1})` : c.type === 'francotirador' ? ' (+1)' : c.type === 'comodin' ? ' (+3 en Preguntas)' : c.type === 'votodoble' ? ': hoy sus votos cuentan doble' : c.type === 'anular' ? ': hoy sus votos no cuentan' : c.type === 'congelar' ? ': 24 h sin subir ni bajar' : c.type === 'rebobinar' ? ': anula su último ▲' : ''}`;
+      : `🎲 ${me.name} ha usado ${C.e} ${C.n}${target ? ` con @${pname(target)}` : ''}${c.type === 'limpieza' ? ` (−${c.amount || 1})` : c.type === 'francotirador' ? ' (+1)' : c.type === 'comodin' ? ' (−3 en Preguntas)' : c.type === 'votodoble' ? ': hoy sus votos cuentan doble' : c.type === 'anular' ? ': hoy sus votos no cuentan' : c.type === 'congelar' ? ': 24 h sin subir ni bajar' : c.type === 'rebobinar' ? ': anula su último ▲' : ''}`;
     say(msg + (blocked ? `… ¡pero 🛡️ @${pname(target)} era inmune! No cuenta.` : ''));
     toast(blocked ? `🛡️ ¡${pname(target)} es inmune!` : '¡Carta usada!');
   } catch (e) { console.error(e); toast('No se pudo usar la carta'); }
