@@ -90,7 +90,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .mv{position:relative;display:grid;place-items:center}.mv i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px}.mv .mav{box-shadow:0 0 0 3px #ef4444}
 .mtools{display:grid;grid-template-columns:1fr;gap:6px}.mtool small{display:block;font-weight:500;color:var(--mut);font-size:13px;line-height:1.3}.mtool.used small{color:inherit}
 .mtool{display:flex;align-items:center;gap:6px;background:var(--card,#1b1d21);border:1px solid var(--line,#2e3238);color:inherit;font:inherit;font-size:14px;font-weight:700;border-radius:12px;padding:6px 8px;cursor:pointer;text-align:left}
-.mtool.on{border-color:#2dd4bf;background:#134e4a}.mtool.used{opacity:.45}
+.mtool.on{border-color:#2dd4bf;background:#134e4a}.mnotes{display:grid;place-items:center;width:100%;height:100%;opacity:.8}.mnotes.m{grid-template-columns:1fr 1fr}.mn .mav{box-shadow:0 0 0 1px #fff}.mmore{display:grid;place-items:center;border-radius:50%;background:#000a;color:#fff;font-size:10px;font-weight:900}.btn.mdraft{background:#f2c230;color:#2b2100}.mtool.used{opacity:.45}
 .sheet{background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
 .sheet h2{margin:0 0 6px;font-size:20px}
 .sheethead{display:flex;justify-content:space-between;align-items:center}
@@ -1622,9 +1622,12 @@ function mdkRanking() {
   return Object.values(by).map(e => ({ name: e.name, n: Object.keys(e.solved).length, last: Math.max(0, ...Object.values(e.solved)) }))
     .filter(e => e.n).sort((a, b) => b.n - a.n || a.last - b.last);
 }
-let mdkCase = null, mdkTool = null, mdkZoom = false;
+let mdkCase = null, mdkTool = null, mdkZoom = false, mdkDraft = false;
 const mdkBoard = n => ls.get('mdk_b_' + n, {});
 const mdkSave = (n, b) => ls.set('mdk_b_' + n, b);
+// ✏️ Borrador: posibles casillas de cada persona (una persona puede estar apuntada en varias y una casilla tener varias)
+const mdkNotes = n => ls.get('mdk_n_' + n, {});
+const mdkSaveNotes = (n, o) => ls.set('mdk_n_' + n, o);
 function mdkOpen(n) {
   let ov = $('#mdk');
   if (!ov) { ov = document.createElement('div'); ov.id = 'mdk'; document.body.appendChild(ov);
@@ -1652,7 +1655,7 @@ function mdkListHtml() {
     <div class="mlist">${MDK_CASES.map(c => `<button class="mcase ${done.has(c.n) ? 'ok' : ''}" data-mdkc="${c.n}"><span class="mnum">${done.has(c.n) ? '✅' : c.n}</span><span><b>${esc(c.t)}</b><br><small style="color:${diffC[c.d]}">${esc(c.d)}</small> <small class="muted">· víctima: ${esc(c.v)}</small></span></button>`).join('')}</div>`;
 }
 function mdkCaseHtml(c) {
-  const b = mdkBoard(c.n), N = c.N, [L, T, R] = c.box, done = mdkSolvedSet().has(c.n);
+  const b = mdkBoard(c.n), nt = mdkNotes(c.n), N = c.N, [L, T, R] = c.box, done = mdkSolvedSet().has(c.n);
   const avail = Math.min(innerWidth, 640) - 28, W = mdkZoom ? Math.max(avail, N * 46) : Math.max(avail, N * 26), cell = W / N, k = W / (R - L);
   const who = Object.values(b), placed = new Set(who);
   // casillas bloqueadas (fila o columna de alguien) y choques
@@ -1662,7 +1665,9 @@ function mdkCaseHtml(c) {
   let cells = '';
   for (let r = 1; r <= N; r++) for (let cc = 1; cc <= N; cc++) {
     const key = r + ',' + cc, v = b[key], blocked = !v && (rows[r] || cols[cc]);
-    cells += `<div class="mc ${blocked ? 'bl' : ''} ${clash.has(key) ? 'cl' : ''}" data-mcell="${key}">${v === 'X' ? '<span class="mx">✕</span>' : v === 'V' ? `<span class="mv">${mdkAv(c.v, cell * .82)}<i>💀</i></span>` : v ? `<span class="mp">${mdkAv(v, cell * .82)}</span>` : ''}</div>`;
+    const ns = !v || v === 'X' ? (nt[key] || []) : [], sz = ns.length > 1 ? cell * .44 : cell * .6;
+    const notes = ns.length ? `<span class="mnotes ${ns.length > 1 ? 'm' : ''}">${ns.slice(0, ns.length > 4 ? 3 : 4).map(x => x === 'V' ? `<span class="mn">${mdkAv(c.v, sz)}</span>` : `<span class="mn">${mdkAv(x, sz)}</span>`).join('')}${ns.length > 4 ? `<span class="mn mmore" style="width:${sz}px;height:${sz}px">+${ns.length - 3}</span>` : ''}</span>` : '';
+    cells += `<div class="mc ${blocked ? 'bl' : ''} ${clash.has(key) ? 'cl' : ''}" data-mcell="${key}">${v === 'X' ? '<span class="mx">✕</span>' + notes : v === 'V' ? `<span class="mv">${mdkAv(c.v, cell * .82)}<i>💀</i></span>` : v ? `<span class="mp">${mdkAv(v, cell * .82)}</span>` : notes}</div>`;
   }
   const tools = [...c.s.map((n, i) => [n, mdkAv(n, 34) + `<span><b>${esc(n)}</b><small>${esc(c.p[i])}</small></span>`]), ['V', mdkAv(c.v, 34) + `<span><b>💀 ${esc(c.v)}</b><small>La víctima. Estaba a solas con quien la mató.</small></span>`], ['X', '<span class="mx" style="font-size:20px">✕</span><span>Descartar</span>'], ['del', '<span style="font-size:20px">🧽</span><span>Borrar</span>']];
   return `<div class="mdkh"><button class="btn" data-mdk="list">‹</button><b>Caso ${c.n}${done ? ' ✅' : ''}</b><button class="btn" data-mdk="help">?</button></div>
@@ -1670,9 +1675,10 @@ function mdkCaseHtml(c) {
     <div class="mpage"><img src="${mdkImg(c.n)}" alt="Hoja del caso ${c.n}" data-mdk="page"></div>
     <p class="muted" style="margin:4px 0 10px;font-size:13px">Toca la hoja para verla en grande. Las pistas de cada uno están también abajo.</p>
     ${c.x ? `<div class="card" style="margin:0 0 10px;border-color:#f2c230">📌 <b>Regla de este caso:</b> ${esc(c.x)}</div>` : ''}
-    <div class="row" style="margin:0 0 8px"><button class="btn" data-mdk="zoom">${mdkZoom ? '🔍 Tablero normal' : '🔍 Tablero grande'}</button><button class="btn" data-mdk="clear">🗑️ Vaciar</button></div>
+    <div class="row" style="margin:0 0 8px"><button class="btn" data-mdk="zoom">${mdkZoom ? '🔍 Normal' : '🔍 Grande'}</button><button class="btn ${mdkDraft ? 'mdraft' : ''}" data-mdk="draft">✏️ Borrador${mdkDraft ? ': sí' : ''}</button><button class="btn" data-mdk="clear">🗑️ Vaciar</button></div>
+    ${mdkDraft ? '<p class="muted" style="margin:-2px 0 8px;font-size:13px">✏️ Modo borrador: elige a alguien y toca todas las casillas donde podría estar (se apuntan en pequeño). Vuelve a tocar para quitarlo. Desactívalo para colocar de verdad.</p>' : ''}
     <div class="mbw"><div class="mboard" style="width:${W}px;height:${W}px;grid-template-columns:repeat(${N},minmax(0,1fr));grid-template-rows:repeat(${N},minmax(0,1fr));background-image:url(${mdkImg(c.n)});background-size:${MDK_PAGE[0] * k}px ${MDK_PAGE[1] * k}px;background-position:-${L * k}px -${T * k}px">${cells}</div></div>
-    <h3 style="margin:14px 0 6px">${mdkTool ? 'Ahora toca una casilla' : 'Pistas · toca a alguien para colocarlo'}</h3>
+    <h3 style="margin:14px 0 6px">${mdkTool ? (mdkDraft ? '✏️ Toca las casillas posibles' : 'Ahora toca una casilla') : (mdkDraft ? '✏️ Pistas · elige a quién apuntar' : 'Pistas · toca a alguien para colocarlo')}</h3>
     <div class="mtools">${tools.map(([id, h]) => `<button class="mtool ${mdkTool === id ? 'on' : ''} ${placed.has(id) && id !== 'X' ? 'used' : ''}" data-mtool="${esc(id)}">${h}</button>`).join('')}</div>
     <button class="btn pri" style="width:100%;margin:14px 0 6px" data-mdk="solve">${done ? '✅ Resuelto · comprobar otra vez' : '🔎 ¡Lo tengo! ¿Quién lo hizo?'}</button>
     <p class="muted" style="font-size:13px;margin:0 0 30px">Para resolver: coloca a la víctima (💀) en su casilla y di quién lo hizo. No hace falta colocar a todos, pero ayuda.</p>`;
@@ -1689,6 +1695,14 @@ async function mdkClick(e) {
   if (tl) { const t = tl.dataset.mtool; mdkTool = mdkTool === t ? null : t; mdkRender(); return; }
   if (cl && mdkCase) {
     const key = cl.dataset.mcell, b = mdkBoard(mdkCase);
+    if (mdkDraft) {
+      const nt = mdkNotes(mdkCase);
+      if (!mdkTool) { toast('Elige abajo a quién apuntar'); return; }
+      if (mdkTool === 'del') delete nt[key];
+      else if (mdkTool === 'X') { if (b[key] === 'X') delete b[key]; else if (!b[key]) b[key] = 'X'; mdkSave(mdkCase, b); }
+      else { const l = nt[key] || []; const i = l.indexOf(mdkTool); if (i >= 0) l.splice(i, 1); else l.push(mdkTool); if (l.length) nt[key] = l; else delete nt[key]; }
+      mdkSaveNotes(mdkCase, nt); vibrate(8); mdkRender(); return;
+    }
     if (!mdkTool) { if (b[key]) { delete b[key]; mdkSave(mdkCase, b); mdkRender(); } else toast('Elige primero abajo a quién colocar'); return; }
     if (mdkTool === 'del') delete b[key];
     else if (b[key] === mdkTool) delete b[key];
@@ -1704,7 +1718,8 @@ async function mdkClick(e) {
   else if (act === 'help') openHelp('murdoku');
   else if (act === 'page') mdkViewPage(mdkCase);
   else if (act === 'zoom') { mdkZoom = !mdkZoom; mdkRender(); }
-  else if (act === 'clear') { if (await askConfirm('¿Vaciar el tablero de este caso?')) { mdkSave(mdkCase, {}); mdkRender(); } }
+  else if (act === 'draft') { mdkDraft = !mdkDraft; if (mdkTool === 'del' && !mdkDraft) mdkTool = null; mdkRender(); }
+  else if (act === 'clear') { if (await askConfirm('¿Vaciar el tablero de este caso (también el borrador)?')) { mdkSave(mdkCase, {}); mdkSaveNotes(mdkCase, {}); mdkRender(); } }
   else if (act === 'solve') mdkSolve(MDK_CASES.find(c => c.n === mdkCase));
   else if (act === 'prize') mdkPrize();
 }
