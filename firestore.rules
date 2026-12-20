@@ -204,6 +204,13 @@ service cloud.firestore {
           && aid.matches('.*_' + request.auth.uid) && request.resource.data.best is number && request.resource.data.week is string;
         allow delete: if isOwner(g);
       }
+      // 🔎 Murdoku: cada uno guarda su progreso en su propio documento
+      match /murdoku/{uid} {
+        allow read: if signed();
+        allow create, update: if signed() && uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+        allow delete: if isOwner(g);
+      }
+
       match /arcadePrize/{wk} {
         allow read: if signed();
         allow create: if signed() && request.resource.data.uid == request.auth.uid && request.resource.data.week == wk;
