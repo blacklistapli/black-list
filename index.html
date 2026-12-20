@@ -76,6 +76,21 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
 .ok{color:var(--berdea);font-size:13px;margin-top:6px}
 dialog{border:0;padding:0;background:transparent;color:var(--txt);max-width:100vw;width:100%;margin:auto 0 0}
 dialog::backdrop{background:rgba(0,0,0,.6)}
+#mdk{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.mdkh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:20px}.mdkh .btn{width:auto;min-width:46px;padding:8px 12px}
+.mbar{height:8px;border-radius:4px;background:var(--card2,#24272c);margin-top:6px;overflow:hidden}.mbar i{display:block;height:100%;background:#14b8a6}
+.mlist{display:flex;flex-direction:column;gap:8px;padding-bottom:30px}.mcase{display:flex;gap:12px;align-items:center;text-align:left;background:var(--card,#1b1d21);border:1px solid var(--line,#2e3238);border-radius:14px;padding:10px 12px;color:inherit;font:inherit;cursor:pointer}
+.mcase.ok{border-color:#14b8a6}.mnum{flex:0 0 34px;height:34px;border-radius:17px;background:#134e4a;display:grid;place-items:center;font-weight:900}
+.mpage img{width:100%;border-radius:10px;display:block;cursor:zoom-in}
+.mzoom{position:fixed;inset:0;z-index:60;background:#000;overflow:auto;-webkit-overflow-scrolling:touch}
+.mbw{overflow:auto;border-radius:8px;-webkit-overflow-scrolling:touch}.mboard{display:grid;background-repeat:no-repeat;border-radius:4px;touch-action:manipulation}
+.mc{position:relative;border:1px solid rgba(0,0,0,.18);display:grid;place-items:center;cursor:pointer;min-width:0;min-height:0;overflow:visible}.mc.bl{background:rgba(0,0,0,.38)}.mc.cl{box-shadow:inset 0 0 0 3px #ef4444}
+.mx{color:#ef4444;font-weight:900;font-size:clamp(12px,3.5vw,22px);text-shadow:0 0 3px #fff}
+.mav{display:inline-block;border-radius:50%;background:#ccc center/cover;box-shadow:0 0 0 2px #fff,0 1px 4px #0008;flex:0 0 auto;text-align:center;font-weight:900;color:#111}
+.mv{position:relative;display:grid;place-items:center}.mv i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px}.mv .mav{box-shadow:0 0 0 3px #ef4444}
+.mtools{display:grid;grid-template-columns:1fr;gap:6px}.mtool small{display:block;font-weight:500;color:var(--mut);font-size:13px;line-height:1.3}.mtool.used small{color:inherit}
+.mtool{display:flex;align-items:center;gap:6px;background:var(--card,#1b1d21);border:1px solid var(--line,#2e3238);color:inherit;font:inherit;font-size:14px;font-weight:700;border-radius:12px;padding:6px 8px;cursor:pointer;text-align:left}
+.mtool.on{border-color:#2dd4bf;background:#134e4a}.mtool.used{opacity:.45}
 .sheet{background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
 .sheet h2{margin:0 0 6px;font-size:20px}
 .sheethead{display:flex;justify-content:space-between;align-items:center}
@@ -120,6 +135,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .sugg button{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:16px;padding:6px 12px;font:inherit;font-size:14px}
 .stk{width:140px;height:140px;object-fit:contain;display:block}
 .stkbtn{flex:0 0 44px;height:44px;border-radius:22px;padding:0;font-size:22px}
+#jkToggle.on{background:#7c3aed;box-shadow:0 0 0 2px #c4b5fd}
+.msg.jk .bubble{background:#2e1065;border:1px solid #7c3aed}.msg.jk .mhead b{color:#c4b5fd}
 .spanel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:38vh;overflow:auto;margin:0 0 8px;padding:4px}
 .spanel button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;aspect-ratio:1;position:relative}
 .spanel img{width:100%;height:100%;object-fit:contain}
@@ -278,7 +295,7 @@ details.sec>div{padding:0 0 14px}
   <div class="spanel" id="stkPanel" hidden></div>
   <div class="replybar" id="replyBar" hidden><span id="replyTxt"></span><button class="linkbtn" id="replyX" aria-label="Cancelar respuesta">✕</button></div>
   <input type="file" id="stkFile" accept="image/*" multiple hidden>
-  <div class="row"><button class="btn stkbtn" id="stkToggle" aria-label="Stickers">🙂</button><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Mensaje · @ para mencionar"></textarea><button class="btn pri send" id="chatSend" aria-label="Enviar">➤</button></div>
+  <div class="row"><button class="btn stkbtn" id="stkToggle" aria-label="Stickers">🙂</button><button class="btn stkbtn" id="jkToggle" aria-label="Escribir como Joker" hidden>🃏</button><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Mensaje · @ para mencionar"></textarea><button class="btn pri send" id="chatSend" aria-label="Enviar">➤</button></div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -434,14 +451,6 @@ details.sec>div{padding:0 0 14px}
   window.addEventListener('unhandledrejection', e => { const r = e.reason || {}; if (/permission|offline|network|unavailable/i.test(r.code || r.message || '')) return; show(r.stack ? r.stack.split('\n').slice(0, 2).join(' · ') : r.message || r); });
 })();
 </script>
-<script>
-// Sin conexión, la app normal no puede cargar: ofrecer el modo cena
-let lbCenaMaster = false; try { lbCenaMaster = !!(JSON.parse(localStorage.getItem('lb_cena') || '{}').master); } catch {}
-if (!navigator.onLine && lbCenaMaster) document.addEventListener('DOMContentLoaded', () => {
-  const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:50;background:#7c2d12;color:#fff;border-radius:14px;padding:12px 14px;font:15px/1.35 system-ui;box-shadow:0 6px 20px #0008';
-  d.innerHTML = '📵 Sin conexión. <a href="./cena.html" style="color:#fff;font-weight:800">Abrir el modo cena</a>'; document.body.appendChild(d);
-});
-</script>
 <script type="module">
 /* ======================= utilidades ======================= */
 const C = window.LB_CONFIG || {};
@@ -581,7 +590,7 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 /* ======================= estado y almacenamiento ======================= */
 // state: people{id:{name,removed}}, events{id:{personId,delta,reason,by,at}},
 //        questions{id:{text,by,at}}, votes{id:{date,q,voter,personId}}, days{date:{qs:[]}}, settings{}
-const empty = () => ({ people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, msgReacts: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, absent: {}, arcade: {}, arcadePrize: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
+const empty = () => ({ murdoku: {}, people: {}, events: {}, questions: {}, votes: {}, days: {}, members: {}, messages: {}, msgReacts: {}, stickers: {}, reactions: {}, gavels: {}, approvals: {}, cards: {}, scores: {}, jokers: {}, jokerActs: {}, accusations: {}, absent: {}, arcade: {}, arcadePrize: {}, lobo: {}, loboActs: {}, loboChat: {}, settings: {} });
 let state = empty();
 let me = ls.get('lb_me', {});   // {name, group, id}
 if (!me.id) { me.id = uid(); ls.set('lb_me', me); }
@@ -667,7 +676,7 @@ class FireStore {
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
       const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
-    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'absent', 'msgReacts', 'arcade', 'arcadePrize', 'lobo', 'loboActs', 'loboChat']) {
+    for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'absent', 'msgReacts', 'arcade', 'arcadePrize', 'murdoku', 'lobo', 'loboActs', 'loboChat']) {
       fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
         const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
       }, err => console.error(coll, err));
@@ -1294,9 +1303,7 @@ function renderListas() {
 function renderEventos() {
   const t = today(); let act = '';
   const mineCards = myCards();
-  if (isMaster()) act += `<div class="evcard" style="border-color:#f97316"><div class="evt"><span>🍽️ Modo cena</span><span class="tag" style="color:#fb923c">SIN COBERTURA</span></div>
-    <p class="muted" style="margin:4px 0 10px">Juegos para la mesa con un solo móvil que se va pasando: el impostor, lobo con narrador y ruleta de retos. Funciona sin conexión; los motivos que apuntéis se suben solos al volver la cobertura.${ls.get('lb_cena_queue', []).length ? ` <b>Pendientes: ${ls.get('lb_cena_queue', []).length}</b>` : ''}</p>
-    <a class="btn pri" href="./cena.html" style="display:block;text-align:center;text-decoration:none">Abrir modo cena</a></div>`;
+  act += mdkCard();
   act += arcadePanel();
   act += loboPanel();
   if (mineCards.length) act += cardBanner(true);
@@ -1589,6 +1596,173 @@ async function arcadePrize(wk) {
   } catch (e) { console.error(e); toast('No se pudo guardar el premio'); }
 }
 
+/* ======================= 🔎 Murdoku de las princhochos (siempre disponible) ======================= */
+// Las hojas de los casos son imágenes (mdk01.webp…mdk17.webp) y el tablero se dibuja encima del plano de cada hoja.
+// La respuesta (quién lo hizo + casilla de la víctima) se comprueba con una huella, sin guardar las soluciones en claro.
+const MDK_CASES = [{"n":1,"t":"Cena en casa de Aiora e Imanol","d":"fácil","N":9,"box":[932,394,1597,1059],"v":"Aiora","s":["Pablo","Imanol","Perico","Maitane","Haritz","Roberto","Maialen","Nerea"],"p":["Estaba en el huerto.","Estaba en el cobertizo.","Estaba con Maitane en el salón.","Estaba sentada en una silla.","Estaba sobre una alfombra.","Estaba solo.","Estaba junto a un árbol.","Estaba en el dormitorio o en la terraza."],"x":"","k":"256a9e98"},{"n":2,"t":"Paseo por Hernani","d":"fácil","N":9,"box":[904,401,1568,1065],"v":"Josemi","s":["Haritz","Aiora","Maialen","Nerea","Pablo","Ane Rodri","Edurne","Perico"],"p":["Estaba en la exposición de bonsáis.","Estaba junto a una barca vacía.","Estaba en una barca.","Estaba sobre un camino.","Estaba en los baños.","Estaba junto a unas flores.","Estaba en la fila de más abajo.","Estaba sentado en una silla."],"x":"","k":"304b8220"},{"n":3,"t":"Barbacoa en el jardín","d":"fácil","N":9,"box":[932,394,1597,1059],"v":"Ane Rodri","s":["Imanol","Perico","Haritz","Ane Albizu","Xabier","Pablo","Aiora","Edurne"],"p":["Estaba en el huerto.","Estaba en el cobertizo.","Estaba con Ane Albizu en el salón.","Estaba sentada en una silla.","Estaba sobre una alfombra.","Estaba solo.","Estaba junto a un árbol.","Estaba en el dormitorio o en la terraza."],"x":"","k":"adb5eb45"},{"n":4,"t":"El taller de Josemi","d":"fácil","N":6,"box":[946,384,1602,1040],"v":"Xabier","s":["Imanol","Joana","Josemi","Ane Albizu","Herrero"],"p":["Estaba sobre una mancha de aceite.","Estaba sentada en una silla.","Estaba dentro de un coche.","Estaba sola en la sala de espera.","Estaba junto a una estantería."],"x":"","k":"59c8dfa2"},{"n":5,"t":"La merienda en el jardín","d":"fácil","N":9,"box":[932,394,1597,1059],"v":"Maialen","s":["Pablo","Josemi","Imanol","Joana","Xabier","Perico","Ane Mugu","Ane Albizu"],"p":["Estaba en el huerto.","Estaba en el cobertizo.","Estaba con Joana en el salón.","Estaba sentada en una silla.","Estaba sobre una alfombra.","Estaba solo.","Estaba junto a un árbol.","Estaba en el dormitorio o en la terraza."],"x":"","k":"bd74bef5"},{"n":6,"t":"Paseo por Santander","d":"fácil","N":9,"box":[904,401,1568,1065],"v":"Haritz","s":["Imanol","Joana","Ane Albizu","Ane Mugu","Xabier","Edurne","Maitane","Herrero"],"p":["Estaba en la exposición de bonsáis.","Estaba junto a una barca vacía.","Estaba en una barca.","Estaba sobre un camino.","Estaba en los baños.","Estaba junto a unas flores.","Estaba en la fila de más abajo.","Estaba sentado en una silla."],"x":"","k":"623f2911"},{"n":7,"t":"El búnker de las princhochos","d":"media","N":9,"box":[915,385,1626,1096],"v":"Edurne","s":["Nerea","Roberto","Pablo","Aiora","Josemi","Perico","Ane Mugu","Imanol"],"p":["Estaba en la fila de más abajo.","Estaba en el baño.","Estaba en el dormitorio.","Había un hombre en la cama de su zona.","Había una caja en su zona. No estaba junto a ninguna caja.","Estaba junto a una tele.","Había otra persona junto a una estantería en su zona.","Estaba sentado en una silla."],"x":"","k":"6e91e5f3"},{"n":8,"t":"Clase de pintura en naranja","d":"media","N":9,"box":[945,425,1610,1090],"v":"Ane Albizu","s":["Perico","Herrero","Edurne","Pablo","Nerea","Haritz","Aiora","Maitane"],"p":["Estaba sobre una alfombra.","Estaba junto a una mesa.","Estaba junto a un caballete, justo al sur de él.","Había un cuadro enmarcado en su casilla.","Era la única persona sentada en una silla.","Estaba solo.","Estaba junto a una estatua.","Había una mujer sola en la Galería, una fila al norte de ella."],"x":"","k":"9595cdee"},{"n":9,"t":"La noche del apagón","d":"media","N":9,"box":[915,385,1626,1096],"v":"Nerea","s":["Ane Albizu","Pablo","Josemi","Maitane","Xabier","Herrero","Aiora","Haritz"],"p":["Estaba en la fila de más abajo.","Estaba en el baño.","Estaba en el dormitorio.","Había un hombre en la cama de su zona.","Había una caja en su zona. No estaba junto a ninguna caja.","Estaba junto a una tele.","Había otra persona junto a una estantería en su zona.","Estaba sentado en una silla."],"x":"","k":"21501e4d"},{"n":10,"t":"La exposición de fin de curso","d":"media","N":9,"box":[945,425,1610,1090],"v":"Joana","s":["Roberto","Herrero","Nerea","Josemi","Aiora","Imanol","Maitane","Ane Albizu"],"p":["Estaba sobre una alfombra.","Estaba junto a una mesa.","Estaba junto a un caballete, justo al sur de él.","Había un cuadro enmarcado en su casilla.","Era la única persona sentada en una silla.","Estaba solo.","Estaba junto a una estatua.","Había una mujer sola en la Galería, una fila al norte de ella."],"x":"","k":"bcbfff77"},{"n":11,"t":"Invernadero de la química","d":"difícil","N":12,"box":[933,375,1647,1089],"v":"Ane Mugu","s":["Josemi","Imanol","Maitane","Edurne","Xabier","Haritz","Ane Albizu","Maialen","Ane Rodri","Aiora","Nerea"],"p":["Estaba solo.","Estaba junto a una mesa.","Estaba sentada en una silla del Arboreto.","Estaba una fila al norte de Nerea.","Estaba junto a un bonsái.","Estaba junto a un nenúfar.","Estaba junto a un cactus.","Estaba sentada en una silla, a solas con un hombre.","Estaba junto a un arbusto.","Estaba sentada en una silla. Estaba sola.","Estaba sobre un camino. Estaba sola."],"x":"El estanque sí se puede ocupar.","k":"58ff3239"},{"n":12,"t":"Torneo de la casa nueva","d":"experta","N":16,"box":[885,346,1658,1119],"v":"Perico","s":["Ane Albizu","Joana","Haritz","Nerea","Ane Mugu","Herrero","Ane Rodri","Josemi","Aiora","Maitane","Pablo","Maialen","Xabier","Imanol","Roberto"],"p":["Ocupaba la bandera de un hoyo de número par.","No ocupaba el hoyo inmediatamente anterior al de Maitane.","Era el único hombre que ocupaba un tee.","Estaba junto a un árbol en el hoyo 4. Su hoyo tenía un número mayor que el de Imanol.","Estaba junto a una casilla de agua.","No estaba en la primera ni en la última columna.","Estaba en la bandera de los hoyos 3, 4 o 5.","Estaba junto a una bandera.","Ocupaba el tee de los hoyos 6, 7 u 8.","Golfista novata: estaba dentro de un búnker de arena.","Estaba en la fila más al norte, junto a un árbol.","Estaba al noroeste de Joana, en el mismo hoyo.","Estaba en el mismo hoyo que Ane Rodri.","En su hoyo había una mujer en un carrito.","Su hoyo tenía un número mayor que el de Maitane."],"x":"Los hoyos pares tienen un número par de ocupantes (el cero cuenta) y los impares, un número impar. ¡El agua no se puede ocupar!","k":"015278bf"},{"n":13,"t":"Las islas de Kai y Kuma","d":"experta","N":16,"box":[904,363,1652,1111],"v":"Pablo","s":["Maitane","Haritz","Ane Albizu","Roberto","Herrero","Aiora","Ane Mugu","Josemi","Perico","Joana","Edurne","Maialen","Xabier","Imanol","Ane Rodri"],"p":["Había exactamente dos personas al sur de ella.","Era la única persona en una casa.","Estaba al noreste de Aiora.","Era el único hombre de la Isla Kuma. Estaba junto a exactamente dos cactus.","Estaba a solas con alguien en el mar. Estaba al este de Maitane.","Estaba en la Isla Vacía o en la Isla Kuma. Había un tiburón en su fila.","Estaba sobre una casilla de arena.","Era la persona más al sur de la Isla del Pueblo.","Estaba seis filas al sur de Xabier, que estaba en la misma isla.","Estaba con Ane Albizu. Ninguna de las dos estaba junto a un árbol o cactus.","Estaba junto a un árbol en una isla de cuatro personas con exactamente tres mujeres.","Estaba al norte de Ane Rodri, en la misma isla.","Estaba junto a un árbol y al este de Edurne.","Había al menos un tiburón en su columna. Estaba en una isla.","Estaba al sur de Maialen, en la misma isla."],"x":"Cada isla tenía un número distinto de personas (el 0 es posible).","k":"246ea359"},{"n":14,"t":"Visita al zoo","d":"experta","N":16,"box":[881,337,1661,1117],"v":"Roberto","s":["Josemi","Ane Albizu","Herrero","Haritz","Ane Rodri","Kuma","Imanol","Xabier","Ane Mugu","Maialen","Maitane","Aiora","Joana","Pablo","Perico"],"p":["Estaba sentado en una silla. Estaba solo.","Estaba exactamente una fila al norte de Joana.","No estaba en el agua. Estaba junto al agua.","Estaba junto a un animal.","Estaba a solas con Maialen.","Estaba solo.","Estaba en el agua. No estaba junto a un animal.","Estaba junto a una roca.","Estaba junto a un árbol.","Estaba en la segunda columna.","Estaba junto a una mesa. No estaba sentada.","Estaba junto a una silla.","Estaba en la zona principal.","Estaba en las Tiendas, a solas con un visitante.","Estaba exactamente una fila al norte de Haritz."],"x":"Cuidadores: Haritz, Herrero, Ane Rodri, Imanol, Maialen, Ane Mugu, Xabier y Roberto. Visitantes: Perico, Pablo, Ane Albizu, Joana, Maitane, Aiora, Josemi y Kuma. Solo los cuidadores podían estar en los recintos y cada recinto tenía al menos un cuidador. Los elefantes ocupan 4 casillas.","k":"29a15a29"},{"n":15,"t":"Visita al jardín botánico","d":"difícil","N":12,"box":[933,375,1647,1089],"v":"Maitane","s":["Perico","Herrero","Edurne","Joana","Roberto","Pablo","Aiora","Maialen","Ane Mugu","Nerea","Ane Albizu"],"p":["Estaba solo.","Estaba junto a una mesa.","Estaba sentada en una silla del Arboreto.","Estaba una fila al norte de Ane Albizu.","Estaba junto a un bonsái.","Estaba junto a un nenúfar.","Estaba junto a un cactus.","Estaba sentada en una silla, a solas con un hombre.","Estaba junto a un arbusto.","Estaba sentada en una silla. Estaba sola.","Estaba sobre un camino. Estaba sola."],"x":"El estanque sí se puede ocupar.","k":"9f5e0ac9"},{"n":16,"t":"Las otras islas de Kai y Kuma","d":"experta","N":16,"box":[904,363,1652,1111],"v":"Imanol","s":["Joana","Haritz","Ane Albizu","Perico","Xabier","Maitane","Nerea","Herrero","Pablo","Maialen","Ane Mugu","Aiora","Josemi","Roberto","Ane Rodri"],"p":["Había exactamente dos personas al sur de ella.","Era la única persona en una casa.","Estaba al noreste de Maitane.","Era el único hombre de la Isla Kuma. Estaba junto a exactamente dos cactus.","Estaba a solas con alguien en el mar. Estaba al este de Joana.","Estaba en la Isla Vacía o en la Isla Kuma. Había un tiburón en su fila.","Estaba sobre una casilla de arena.","Era la persona más al sur de la Isla del Pueblo.","Estaba seis filas al sur de Josemi, que estaba en la misma isla.","Estaba con Ane Albizu. Ninguna de las dos estaba junto a un árbol o cactus.","Estaba junto a un árbol en una isla de cuatro personas con exactamente tres mujeres.","Estaba al norte de Ane Rodri, en la misma isla.","Estaba junto a un árbol y al este de Ane Mugu.","Había al menos un tiburón en su columna. Estaba en una isla.","Estaba al sur de Aiora, en la misma isla."],"x":"Cada isla tenía un número distinto de personas (el 0 es posible).","k":"74f88253"},{"n":17,"t":"Excursión al zoo","d":"experta","N":16,"box":[881,337,1661,1117],"v":"Herrero","s":["Roberto","Edurne","Perico","Imanol","Nerea","Kuma","Xabier","Pablo","Joana","Maialen","Ane Albizu","Aiora","Ane Mugu","Josemi","Haritz"],"p":["Estaba sentado en una silla. Estaba solo.","Estaba exactamente una fila al norte de Ane Mugu.","No estaba en el agua. Estaba junto al agua.","Estaba junto a un animal.","Estaba a solas con Maialen.","Estaba solo.","Estaba en el agua. No estaba junto a un animal.","Estaba junto a una roca.","Estaba junto a un árbol.","Estaba en la segunda columna.","Estaba junto a una mesa. No estaba sentada.","Estaba junto a una silla.","Estaba en la zona principal.","Estaba en las Tiendas, a solas con un visitante.","Estaba exactamente una fila al norte de Imanol."],"x":"Cuidadores: Imanol, Perico, Nerea, Xabier, Maialen, Joana, Pablo y Herrero. Visitantes: Haritz, Josemi, Edurne, Ane Mugu, Ane Albizu, Aiora, Roberto y Kuma. Solo los cuidadores podían estar en los recintos y cada recinto tenía al menos un cuidador. Los elefantes ocupan 4 casillas.","k":"3446ccdb"}];
+const MDK_PAGE = [1754, 1241], MDK_AV = ['Aiora', 'Imanol', 'Ane Albizu', 'Herrero', 'Nerea', 'Perico', 'Ane Mugu', 'Haritz', 'Joana', 'Xabier', 'Maialen', 'Pablo', 'Ane Rodri', 'Roberto', 'Edurne', 'Maitane', 'Josemi', 'Kai', 'Kuma'];
+const mdkNorm = s => String(s || '').toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const mdkHash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+const mdkImg = n => `./mdk${String(n).padStart(2, '0')}.webp`;
+const mdkAv = (name, size = 34) => { const i = MDK_AV.indexOf(name); return i < 0 ? `<span class="mav" style="width:${size}px;height:${size}px">${esc(name[0])}</span>`
+  : `<span class="mav" style="width:${size}px;height:${size}px;background-image:url(./mdk-av.webp);background-size:${size * MDK_AV.length}px ${size}px;background-position:-${i * size}px 0"></span>`; };
+const mdkMine = () => state.murdoku[store.voter] || null;
+function mdkSolvedSet() {   // casos resueltos por mí (en cualquiera de mis móviles)
+  const s = new Set(), mine = normName(me.name || '');
+  for (const d of Object.values(state.murdoku || {})) if (d.uid === store.voter || (mine && normName(d.name || '') === mine)) for (const k of Object.keys(d.solved || {})) s.add(+k);
+  return s;
+}
+function mdkRanking() {
+  const by = {};
+  for (const d of Object.values(state.murdoku || {})) {
+    const k = normName(d.name || ''); if (!k) continue;
+    const e = by[k] || (by[k] = { name: d.name, solved: {} });
+    for (const [n, t] of Object.entries(d.solved || {})) e.solved[n] = Math.min(e.solved[n] || Infinity, t);
+  }
+  return Object.values(by).map(e => ({ name: e.name, n: Object.keys(e.solved).length, last: Math.max(0, ...Object.values(e.solved)) }))
+    .filter(e => e.n).sort((a, b) => b.n - a.n || a.last - b.last);
+}
+let mdkCase = null, mdkTool = null, mdkZoom = false;
+const mdkBoard = n => ls.get('mdk_b_' + n, {});
+const mdkSave = (n, b) => ls.set('mdk_b_' + n, b);
+function mdkOpen(n) {
+  let ov = $('#mdk');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'mdk'; document.body.appendChild(ov);
+    ov.addEventListener('click', mdkClick); }
+  ov.hidden = false; document.body.style.overflow = 'hidden';
+  mdkCase = n || null; mdkTool = null; mdkRender();
+}
+function mdkClose() { const ov = $('#mdk'); if (ov) ov.hidden = true; document.body.style.overflow = ''; render(); }
+function mdkRender() {
+  const ov = $('#mdk'); if (!ov || ov.hidden) return;
+  const sc = ov.scrollTop;
+  ov.innerHTML = mdkCase ? mdkCaseHtml(MDK_CASES.find(c => c.n === mdkCase)) : mdkListHtml();
+  ov.scrollTop = sc;
+}
+function mdkListHtml() {
+  const done = mdkSolvedSet(), rk = mdkRanking(), W = state.arcadePrize.murdoku;
+  const diffC = { 'fácil': '#2fbf71', media: '#f2c230', 'difícil': '#f97316', experta: '#ef4444' };
+  return `<div class="mdkh"><button class="btn" data-mdk="close">✕</button><b>🔎 Murdoku</b><button class="btn" data-mdk="help">?</button></div>
+    <p class="muted" style="margin:0 0 10px">17 casos de las princhochos y la CNO. Coloca a todos en el plano, descubre dónde estaba la víctima y quién estuvo a solas con ella.</p>
+    <div class="card" style="margin-bottom:12px">${W ? `🏆 <b>${esc(W.name)}</b> fue el primero en resolver los 17 casos y se llevó el premio gordo.` : '🏆 <b>Premio gordo:</b> el primero que resuelva los 17 casos elige <b>2 cartas del destino</b>.'}
+      <div style="margin-top:8px">Llevas <b>${done.size}/17</b></div><div class="mbar"><i style="width:${done.size / 17 * 100}%"></i></div>
+      ${done.size === 17 && !W ? '<button class="btn pri" style="width:100%;margin-top:10px" data-mdk="prize">🎁 ¡Eres el primero! Elige tus 2 cartas</button>' : ''}
+      ${rk.length ? `<details style="margin-top:8px"><summary class="muted">Clasificación</summary>${rk.map((e, i) => `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>${i + 1}. ${esc(e.name)}</span><b>${e.n}/17</b></div>`).join('')}</details>` : ''}
+      <a class="btn" href="./Murdoku.pdf" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:10px">📕 Ver el librito en PDF (sin soluciones)</a></div>
+    <div class="mlist">${MDK_CASES.map(c => `<button class="mcase ${done.has(c.n) ? 'ok' : ''}" data-mdkc="${c.n}"><span class="mnum">${done.has(c.n) ? '✅' : c.n}</span><span><b>${esc(c.t)}</b><br><small style="color:${diffC[c.d]}">${esc(c.d)}</small> <small class="muted">· víctima: ${esc(c.v)}</small></span></button>`).join('')}</div>`;
+}
+function mdkCaseHtml(c) {
+  const b = mdkBoard(c.n), N = c.N, [L, T, R] = c.box, done = mdkSolvedSet().has(c.n);
+  const avail = Math.min(innerWidth, 640) - 28, W = mdkZoom ? Math.max(avail, N * 46) : Math.max(avail, N * 26), cell = W / N, k = W / (R - L);
+  const who = Object.values(b), placed = new Set(who);
+  // casillas bloqueadas (fila o columna de alguien) y choques
+  const rows = {}, cols = {};
+  for (const [rc, v] of Object.entries(b)) if (v !== 'X') { const [r, cc] = rc.split(',').map(Number); (rows[r] = rows[r] || []).push(rc); (cols[cc] = cols[cc] || []).push(rc); }
+  const clash = new Set(); for (const g of [...Object.values(rows), ...Object.values(cols)]) if (g.length > 1) g.forEach(x => clash.add(x));
+  let cells = '';
+  for (let r = 1; r <= N; r++) for (let cc = 1; cc <= N; cc++) {
+    const key = r + ',' + cc, v = b[key], blocked = !v && (rows[r] || cols[cc]);
+    cells += `<div class="mc ${blocked ? 'bl' : ''} ${clash.has(key) ? 'cl' : ''}" data-mcell="${key}">${v === 'X' ? '<span class="mx">✕</span>' : v === 'V' ? `<span class="mv">${mdkAv(c.v, cell * .82)}<i>💀</i></span>` : v ? `<span class="mp">${mdkAv(v, cell * .82)}</span>` : ''}</div>`;
+  }
+  const tools = [...c.s.map((n, i) => [n, mdkAv(n, 34) + `<span><b>${esc(n)}</b><small>${esc(c.p[i])}</small></span>`]), ['V', mdkAv(c.v, 34) + `<span><b>💀 ${esc(c.v)}</b><small>La víctima. Estaba a solas con quien la mató.</small></span>`], ['X', '<span class="mx" style="font-size:20px">✕</span><span>Descartar</span>'], ['del', '<span style="font-size:20px">🧽</span><span>Borrar</span>']];
+  return `<div class="mdkh"><button class="btn" data-mdk="list">‹</button><b>Caso ${c.n}${done ? ' ✅' : ''}</b><button class="btn" data-mdk="help">?</button></div>
+    <div style="font-weight:800;font-size:18px">${esc(c.t)}</div><div class="muted" style="margin-bottom:8px">Dificultad: ${esc(c.d)} · han asesinado a <b>${esc(c.v)}</b></div>
+    <div class="mpage"><img src="${mdkImg(c.n)}" alt="Hoja del caso ${c.n}" data-mdk="page"></div>
+    <p class="muted" style="margin:4px 0 10px;font-size:13px">Toca la hoja para verla en grande. Las pistas de cada uno están también abajo.</p>
+    ${c.x ? `<div class="card" style="margin:0 0 10px;border-color:#f2c230">📌 <b>Regla de este caso:</b> ${esc(c.x)}</div>` : ''}
+    <div class="row" style="margin:0 0 8px"><button class="btn" data-mdk="zoom">${mdkZoom ? '🔍 Tablero normal' : '🔍 Tablero grande'}</button><button class="btn" data-mdk="clear">🗑️ Vaciar</button></div>
+    <div class="mbw"><div class="mboard" style="width:${W}px;height:${W}px;grid-template-columns:repeat(${N},minmax(0,1fr));grid-template-rows:repeat(${N},minmax(0,1fr));background-image:url(${mdkImg(c.n)});background-size:${MDK_PAGE[0] * k}px ${MDK_PAGE[1] * k}px;background-position:-${L * k}px -${T * k}px">${cells}</div></div>
+    <h3 style="margin:14px 0 6px">${mdkTool ? 'Ahora toca una casilla' : 'Pistas · toca a alguien para colocarlo'}</h3>
+    <div class="mtools">${tools.map(([id, h]) => `<button class="mtool ${mdkTool === id ? 'on' : ''} ${placed.has(id) && id !== 'X' ? 'used' : ''}" data-mtool="${esc(id)}">${h}</button>`).join('')}</div>
+    <button class="btn pri" style="width:100%;margin:14px 0 6px" data-mdk="solve">${done ? '✅ Resuelto · comprobar otra vez' : '🔎 ¡Lo tengo! ¿Quién lo hizo?'}</button>
+    <p class="muted" style="font-size:13px;margin:0 0 30px">Para resolver: coloca a la víctima (💀) en su casilla y di quién lo hizo. No hace falta colocar a todos, pero ayuda.</p>`;
+}
+function mdkViewPage(n) {
+  const v = document.createElement('div'); v.className = 'mzoom';
+  v.innerHTML = `<button class="btn" style="position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:2">✕</button><img src="${mdkImg(n)}" alt="Hoja del caso" style="width:240%;max-width:none;display:block">`;
+  v.querySelector('button').onclick = () => v.remove(); document.body.appendChild(v);
+  requestAnimationFrame(() => { v.scrollLeft = 0; });
+}
+async function mdkClick(e) {
+  const a = e.target.closest('[data-mdk]'), cs = e.target.closest('[data-mdkc]'), tl = e.target.closest('[data-mtool]'), cl = e.target.closest('[data-mcell]');
+  if (cs) { mdkCase = +cs.dataset.mdkc; mdkTool = null; $('#mdk').scrollTop = 0; mdkRender(); return; }
+  if (tl) { const t = tl.dataset.mtool; mdkTool = mdkTool === t ? null : t; mdkRender(); return; }
+  if (cl && mdkCase) {
+    const key = cl.dataset.mcell, b = mdkBoard(mdkCase);
+    if (!mdkTool) { if (b[key]) { delete b[key]; mdkSave(mdkCase, b); mdkRender(); } else toast('Elige primero abajo a quién colocar'); return; }
+    if (mdkTool === 'del') delete b[key];
+    else if (b[key] === mdkTool) delete b[key];
+    else { if (mdkTool !== 'X') for (const k of Object.keys(b)) if (b[k] === mdkTool) delete b[k]; b[key] = mdkTool; }
+    mdkSave(mdkCase, b); vibrate(10);
+    if (mdkTool !== 'X' && mdkTool !== 'del') mdkTool = null;
+    mdkRender(); return;
+  }
+  if (!a) return;
+  const act = a.dataset.mdk;
+  if (act === 'close') mdkClose();
+  else if (act === 'list') { mdkCase = null; $('#mdk').scrollTop = 0; mdkRender(); }
+  else if (act === 'help') openHelp('murdoku');
+  else if (act === 'page') mdkViewPage(mdkCase);
+  else if (act === 'zoom') { mdkZoom = !mdkZoom; mdkRender(); }
+  else if (act === 'clear') { if (await askConfirm('¿Vaciar el tablero de este caso?')) { mdkSave(mdkCase, {}); mdkRender(); } }
+  else if (act === 'solve') mdkSolve(MDK_CASES.find(c => c.n === mdkCase));
+  else if (act === 'prize') mdkPrize();
+}
+async function mdkSolve(c) {
+  const b = mdkBoard(c.n), vk = Object.keys(b).find(k => b[k] === 'V');
+  if (!vk) { toast('💀 Coloca primero a la víctima en su casilla'); mdkTool = 'V'; mdkRender(); return; }
+  const wait = (ls.get('mdk_wait', {})[c.n] || 0) - Date.now();
+  if (wait > 0) { toast(`⏳ Espera ${Math.ceil(wait / 1000)} s antes de volver a intentarlo`); return; }
+  const who = await pickOption(`🔎 Caso ${c.n}: ¿quién lo hizo?`, c.s.map(n => ({ id: n, name: n })));
+  if (!who) return;
+  const [r, cc] = vk.split(',');
+  const ok = mdkHash(`${c.n}|${mdkNorm(who)}|${r}|${cc}|bl-mdk`) === c.k;
+  if (!ok) {
+    const w = ls.get('mdk_wait', {}); w[c.n] = Date.now() + 60000; ls.set('mdk_wait', w);
+    const m = mdkMine(); store.put('murdoku', store.voter, { uid: store.voter, name: me.name || '', solved: (m && m.solved) || {}, wrong: ((m && m.wrong) || 0) + 1, at: Date.now() }).catch(() => {});
+    vibrate([80, 60, 80]); await askConfirm(`❌ No es eso. O la víctima no estaba en esa casilla, o no fue ${who}. Revisa las pistas. Podrás volver a intentarlo dentro de 1 minuto.`); return;
+  }
+  const already = mdkSolvedSet().has(c.n);
+  if (!already) {
+    const m = mdkMine() || {};
+    try { await store.put('murdoku', store.voter, { uid: store.voter, name: me.name || '', solved: { ...(m.solved || {}), [c.n]: Date.now() }, wrong: m.wrong || 0, at: Date.now() }); }
+    catch (e) { console.error(e); toast('No se pudo guardar (¿sin conexión?)'); return; }
+  }
+  vibrate([40, 40, 120]);
+  const total = mdkSolvedSet().size + (already ? 0 : 0);
+  await askConfirm(`✅ ¡Caso resuelto! ${who} estaba a solas con ${c.v}. Llevas ${Math.max(total, mdkSolvedSet().size)}/17.`);
+  if (mdkSolvedSet().size === 17 && !state.arcadePrize.murdoku) mdkPrize(); else mdkRender();
+}
+async function mdkPrize() {
+  if (state.arcadePrize.murdoku) { toast('Alguien se te ha adelantado…'); mdkRender(); return; }
+  if (mdkSolvedSet().size < 17) return;
+  const opts = Object.entries(CARDS).filter(([k]) => k !== 'bomba').map(([k, C]) => ({ id: k, name: `${C.e} ${C.n}` }));
+  const c1 = await pickOption('🏆 ¡Premio gordo! Elige tu 1.ª carta', opts); if (!c1) return;
+  const c2 = await pickOption('🏆 Elige tu 2.ª carta', opts); if (!c2) return;
+  if (!await askConfirm(`🎁 ¿Te quedas con ${CARDS[c1].e} ${CARDS[c1].n} y ${CARDS[c2].e} ${CARDS[c2].n}?`)) return;
+  try {
+    await store.put('arcadePrize', 'murdoku', { uid: store.voter, name: me.name || '', week: 'murdoku', type: 'murdoku', cards: [c1, c2], at: Date.now() });
+  } catch (e) { console.error(e); toast('Alguien se te ha adelantado…'); return; }
+  const uids = Object.entries(state.members).filter(([, m]) => normName(m.name || '') === normName(me.name || '')).map(([u]) => u);
+  let i = 0;
+  for (const t of [c1, c2]) {
+    const card = { type: t, toName: me.name || '', toUids: uids.includes(store.voter) ? uids : [store.voter], at: Date.now(), expiresAt: Date.now() + 2 * DAY, used: false, prizeWeek: 'murdoku' };
+    if (t === 'limpieza') card.amount = 2; if (t === 'inmunidad') card.days = 3;
+    if (t === 'caos') { const ps = activePeople(); card.caosPersonId = ps[Math.floor(Math.random() * ps.length)].id; }
+    try { await store.put('cards', 'prize_murdoku_' + (++i), card); } catch (e) { console.error(e); }
+  }
+  say(`🔎🏆 ${me.name} ha resuelto los 17 casos del Murdoku el primero y se lleva el premio gordo: 2 cartas del destino (secretas).`);
+  toast('🎁 ¡Tus 2 cartas están en Eventos!'); mdkRender();
+}
+function mdkCard() {
+  const n = mdkSolvedSet().size, W = state.arcadePrize.murdoku;
+  return `<div class="evcard" style="border-color:#14b8a6"><div class="evt"><span>🔎 Murdoku</span><span class="tag" style="color:#2dd4bf">SIEMPRE DISPONIBLE</span></div>
+    <p class="muted" style="margin:4px 0 8px">17 casos de asesinatos (de mentira) con la cuadrilla. ${W ? `Premio gordo para <b>${esc(W.name)}</b>.` : 'El primero que resuelva los 17 se lleva <b>2 cartas del destino</b>.'} Llevas <b>${n}/17</b>.</p>
+    <button class="btn pri" style="width:100%" data-mdkopen="1">Jugar</button></div>`;
+}
+
+const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+
 /* ======================= 🐺 Lobo y pueblo ======================= */
 // Noche: de 20:00 a 8:00 (la primera empieza al lanzarlo). Día: de 8:00 a 20:00.
 // El estado se calcula en cada móvil a partir de las acciones (loboActs), igual que los resultados.
@@ -1840,10 +2014,18 @@ const HELP = {
     'De vez en cuando sale un evento: un Joker secreto, una carta del destino, un día de minijuego o un día invertido.',
     'Cuando sale uno te llega un aviso y aparece en la pestaña Eventos.',
     'Cada evento tiene su «Cómo funciona». Si dudas, tócalo.']],
+  murdoku: ['🔎 Murdoku', 'Siempre disponible · 17 casos', [
+    'Cada caso es un asesinato (de mentira). Hay que colocar a todos los sospechosos en el plano: una persona por fila y por columna.',
+    'Lee las pistas en la hoja del caso (tócala para verla en grande). «Junto a» es la casilla de al lado (no en diagonal) y en la misma zona.',
+    'Abajo eliges a quién colocar y tocas la casilla. ✕ sirve para descartar casillas. Las filas y columnas ocupadas se oscurecen y los choques salen en rojo.',
+    'Para resolver, coloca a la víctima (💀) en su casilla y di quién lo hizo: es quien estaba a solas con ella en su zona. Si fallas, esperas 1 minuto.',
+    'El primero que resuelva los 17 casos se lleva el premio gordo: elige 2 cartas del destino.']],
   joker: ['🃏 El Joker', 'Evento secreto · dura unos días', [
     'Una persona del grupo es el Joker en secreto. Ni el máster sabe quién es.',
     'Una vez al día puede trucar las votaciones (mover un voto o meter uno fantasma) o un minijuego (cambiar puntuaciones o meter ruido). En los resultados se avisa si ha actuado, pero no quién.',
-    'Cada uno tiene una sola acusación por Joker. Si aciertas, el Joker sube +2 en Motivos y pierde el poder. Si fallas, subes tú +1.']],
+    'Cada uno tiene una sola acusación por Joker. Si aciertas, el Joker sube +2 en Motivos y pierde el poder. Si fallas, subes tú +1.',
+    'En el chat podéis llamarle con @joker: le llega el aviso solo a él, sin que nadie sepa quién es.',
+    'El Joker puede contestar en el chat como «🃏 Joker» con el botón 🃏, sin que se vea su nombre.']],
   cartas: ['🎲 Cartas del destino', 'Cada día le toca a alguien', [
     'A alguien al azar le toca una carta (algunos días, a dos personas). Solo lo sabe quien la tiene, y tiene 24 h para usarla.',
     'Si no te sirve, puedes pasársela a otra persona: le llega a ella con aviso, caduca a la misma hora y nadie sabe quién se la pasó.',
@@ -1966,29 +2148,24 @@ function updateBadge() {
   b.hidden = !left; b.textContent = left;
 }
 
-/* ---------- 🍽️ Modo cena (cena.html): lista del grupo para usar sin cobertura y subida de lo apuntado ---------- */
-let cenaSaved = '';
+/* ---------- Restos del modo cena (ya quitado): si quedó algo apuntado sin subir, se sube y se limpia ---------- */
 function cenaSync() {
-  // Solo el máster puede usar el modo cena: en los demás móviles no se guarda la lista
-  if (!isMaster()) { if (cenaSaved !== 'no') { cenaSaved = 'no'; try { localStorage.removeItem('lb_cena'); } catch {} } return; }
-  const people = activePeople().map(p => ({ id: p.id, name: p.name })), key = JSON.stringify(people);
-  if (key !== cenaSaved) { cenaSaved = key; ls.set('lb_cena', { group: me.group || '', master: true, people, at: Date.now() }); }
+  try { localStorage.removeItem('lb_cena'); localStorage.removeItem('lb_cena_players'); } catch {}
   const q = ls.get('lb_cena_queue', []);
-  if (!q.length || !navigator.onLine || cenaSync.busy) return;
+  if (!q.length || !navigator.onLine || !isMaster() || cenaSync.busy) return;
   cenaSync.busy = true;
   (async () => {
-    let ok = 0; const left = [];
+    const left = []; let ok = 0;
     for (const x of q) {
       const pid = state.people[x.pid] ? x.pid : personOfName(x.name);
-      if (!pid) { left.push(x); continue; }
-      try { await store.put('events', uid(), { personId: pid, delta: x.delta > 0 ? 1 : -1, reason: x.reason, by: (me.name || '') + ' (cena)', byUid: store.voter, at: x.at || Date.now(), ...(x.delta < 0 && !isMaster() ? { pending: true } : {}) }); ok++; }
+      if (!pid) continue;
+      try { await store.put('events', uid(), { personId: pid, delta: x.delta > 0 ? 1 : -1, reason: x.reason, by: (me.name || '') + ' (cena)', byUid: store.voter, at: x.at || Date.now() }); ok++; }
       catch (e) { console.error(e); left.push(x); }
     }
     ls.set('lb_cena_queue', left); cenaSync.busy = false;
-    if (ok) { toast(`🍽️ Subidos ${ok} motivo${ok === 1 ? '' : 's'} de la cena`); say(`🍽️ Se han subido ${ok} motivo${ok === 1 ? '' : 's'} apuntados en la cena. Mirad Listas.`); }
+    if (ok) toast(`🍽️ Subidos ${ok} motivo${ok === 1 ? '' : 's'} de la cena`);
   })();
 }
-window.addEventListener('online', () => store && cenaSync());
 function updateEvBadge() {
   const b = $('#eBadge'); if (!store) { b.hidden = true; return; }
   const cwk = lastClosedWeek();
@@ -2001,6 +2178,7 @@ function updateEvBadge() {
 }
 function render() {
   if (!store) return;
+  if ($('#mdk') && !$('#mdk').hidden) mdkRender();
   if (view === 'hoy') $('#view-hoy').innerHTML = renderHoy();
   else if (view === 'listas') $('#view-listas').innerHTML = renderListas();
   else if (view === 'eventos') $('#view-eventos').innerHTML = renderEventos();
@@ -2035,6 +2213,11 @@ function fmtMsg(text) {
         if (normName(hit) === mine) forMe = true;
         out += `<span class="ment">@${esc(text.substr(i + 1, hit.length))}</span>`; i += hit.length + 1; continue;
       }
+      if (/^joker(?![\p{L}\p{N}])/u.test(rest)) {
+        // @joker: le llega solo al Joker actual (nadie más sabe quién es)
+        const j = currentJoker(); if (j && ((j.uids || []).includes(store.voter) || normName(j.name) === mine)) forMe = true;
+        out += `<span class="ment">@🃏${esc(text.substr(i + 1, 5))}</span>`; i += 6; continue;
+      }
       if (/^(todos|all)(?![\p{L}\p{N}])/u.test(rest)) { forMe = true; out += `<span class="ment">@${esc(text.substr(i + 1, rest.match(/^(todos|all)/)[0].length))}</span>`; i += rest.match(/^(todos|all)/)[0].length + 1; continue; }
     }
     out += esc(text[i]); i++;
@@ -2048,11 +2231,12 @@ const dayLabel = ms => {
   return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 };
 function renderChat() {
+  paintJk();
   const box = $('#view-txat');
   const atBottom = chatStick || (innerHeight + scrollY >= document.body.scrollHeight - 80);
   if (chatError) { box.innerHTML = `<div class="card"><p>El chat no está disponible.</p><p class="muted">${chatError === 'permission-denied' ? 'Falta actualizar las reglas de Firestore.' : 'Error: ' + esc(chatError)}</p></div>`; return; }
   const msgs = sortedMsgs();
-  if (!msgs.length) { box.innerHTML = `<div class="card"><p class="muted">Todavía no hay mensajes. Escribe el primero; usa @ para mencionar a alguien (o @todos).</p></div>`; return; }
+  if (!msgs.length) { box.innerHTML = `<div class="card"><p class="muted">Todavía no hay mensajes. Escribe el primero; usa @ para mencionar a alguien (o @todos, o @joker para llamar al Joker en secreto).</p></div>`; return; }
   let html = '', lastDay = '';
   for (const m of msgs) {
     const dl = dayLabel(m.at); if (dl !== lastDay) { html += `<div class="daysep">${esc(dl)}</div>`; lastDay = dl; }
@@ -2069,8 +2253,8 @@ function renderChat() {
     const chips = Object.entries(counts).sort((a, b) => b[1].length - a[1].length).map(([e, list]) =>
       `<button data-mreact="${esc(m.id)}" data-e="${e}" class="${list.some(r => r.uid === store.voter) ? 'on' : ''}" title="${esc(list.map(r => r.name).join(', '))}">${e} ${list.length}</button>`).join('');
     const sel = chatSel === m.id;
-    html += `<div class="msg ${mine ? 'mine' : ''} ${forMe && !mine ? 'forme' : ''}" id="m-${esc(m.id)}">
-      <div class="mhead">${mine ? '' : `<b>${esc(m.by || '¿?')}</b>`}<span>${hm}</span></div>
+    html += `<div class="msg ${mine ? 'mine' : ''} ${forMe && !mine ? 'forme' : ''} ${m.joker ? 'jk' : ''}" id="m-${esc(m.id)}">
+      <div class="mhead">${mine ? (m.joker ? '<b>🃏 como Joker</b>' : '') : `<b>${esc(m.by || '¿?')}</b>`}<span>${hm}</span></div>
       ${content}${chips ? `<div class="mreacts">${chips}</div>` : ''}` +
       (sel ? `<div class="mact">${MSG_EMOJIS.map(e => `<button data-mreact="${esc(m.id)}" data-e="${e}" aria-label="Reaccionar ${e}">${e}</button>`).join('')}
         <button class="txt" data-mreply="${esc(m.id)}">↩️ Responder</button>${isMaster() ? `<button class="txt" data-delmsg="${esc(m.id)}" style="color:var(--danger)">Borrar</button>` : ''}</div>
@@ -2092,7 +2276,7 @@ function updateChatBadge() {
 }
 async function sendSticker(id) {
   try {
-    await store.put('messages', uid(), { sticker: id, by: me.name || '', byUid: store.voter, at: Date.now(), ...(replyTo ? { replyTo } : {}) });
+    await store.put('messages', uid(), { sticker: id, ...msgAuthor(), byUid: store.voter, at: Date.now(), ...(replyTo ? { replyTo } : {}) });
     setReply(null);
     $('#stkPanel').hidden = true; chatStick = true; renderChat();
   } catch (e) { console.error(e); toast('No se pudo enviar'); }
@@ -2159,12 +2343,23 @@ async function reactMsg(id, e) {
     else await store.put('msgReacts', key, { msgId: id, uid: store.voter, name: me.name || '', e, at: Date.now() });
   } catch (err) { console.error(err); toast('No se pudo reaccionar'); }
 }
+// 🃏 El Joker puede escribir en el chat como «🃏 Joker» sin que se sepa quién es
+let jokerMode = false;
+const chatJoker = () => { const j = currentJoker(); return j && (j.uids || []).includes(store.voter) && !jokerCaught(j) ? j : null; };
+const asJoker = () => jokerMode && chatJoker();
+const msgAuthor = () => asJoker() ? { by: '🃏 Joker', joker: true } : { by: me.name || '' };
+function paintJk() {
+  const ok = !!chatJoker(); if (!ok) jokerMode = false;
+  const b = $('#jkToggle'); if (!b) return; b.hidden = !ok; b.classList.toggle('on', jokerMode);
+  $('#chatInput').placeholder = jokerMode ? 'Escribiendo como 🃏 Joker (anónimo)' : 'Mensaje · @ para mencionar';
+}
+$('#jkToggle').addEventListener('click', () => { jokerMode = !jokerMode; paintJk(); if (jokerMode) toast('🃏 Ahora escribes como el Joker. Nadie sabrá que eres tú.'); $('#chatInput').focus(); });
 async function sendChat() {
   const inp = $('#chatInput'); const text = inp.value.trim();
   if (!text) return;
   $('#chatSend').disabled = true;
   try {
-    await store.put('messages', uid(), { text, by: me.name || '', byUid: store.voter, at: Date.now(), ...(replyTo ? { replyTo } : {}) });
+    await store.put('messages', uid(), { text, ...msgAuthor(), byUid: store.voter, at: Date.now(), ...(replyTo ? { replyTo } : {}) });
     setReply(null);
     inp.value = ''; inp.style.height = ''; $('#chatSugg').hidden = true; $('#stkPanel').hidden = true; chatStick = true; renderChat();
   } catch (e) { console.error(e); toast('No se pudo enviar'); }
@@ -2180,7 +2375,7 @@ $('#chatInput').addEventListener('input', () => {
   const box = $('#chatSugg');
   if (!mt) { box.hidden = true; return; }
   const q = mt[2].toLowerCase();
-  const opts = ['todos', ...mentionNames().filter(n => normName(n) !== normName(me.name))]
+  const opts = ['todos', ...(currentJoker() ? ['joker'] : []), ...mentionNames().filter(n => normName(n) !== normName(me.name))]
     .filter(n => n.toLowerCase().startsWith(q)).slice(0, 8);
   box.innerHTML = opts.map(n => `<button type="button" data-ment="${esc(n)}">@${esc(n)}</button>`).join('');
   box.hidden = !opts.length;
@@ -2947,8 +3142,9 @@ document.querySelectorAll('#nav [data-view]').forEach(b => b.addEventListener('c
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d && d.id !== 'dlgWelcome' && d.id !== 'dlgGame') d.close(); }));
 document.querySelector('main').addEventListener('click', async e => {
-  const t = e.target.closest('[data-givecard],[data-qswap],[data-arcplay],[data-arcprize],[data-retry],[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
+  const t = e.target.closest('[data-mdkopen],[data-givecard],[data-qswap],[data-arcplay],[data-arcprize],[data-retry],[data-lobo],[data-help],[data-joker],[data-accuse],[data-usecard],[data-play],[data-approve],[data-gavel],[data-react],[data-hist],[data-seg],[data-more],[data-propose],[data-gopending],[data-goview],[data-person]');
   if (!t) return; const d = t.dataset;
+  if (d.mdkopen) { mdkOpen(); return; }
   if (d.givecard) { giveCard(d.givecard); return; }
   if (d.qswap) { swapQuestion(+d.qswap); return; }
   if (d.arcplay) { arcadePlay(d.arcplay); return; }

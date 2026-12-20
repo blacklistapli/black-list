@@ -1,6 +1,6 @@
 // Service worker de BLACK LIST: caché básica para abrir sin conexión y notificaciones push.
-const CACHE = 'lb-v6';
-const SHELL = ['./', './index.html', './cena.html', './config.js', './questions.js', './manifest.webmanifest',
+const CACHE = 'lb-v7';
+const SHELL = ['./', './index.html', './config.js', './questions.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
