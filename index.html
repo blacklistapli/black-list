@@ -1888,7 +1888,7 @@ function mdkCard() {
 const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 
 /* ======================= 🐺 Lobo y pueblo ======================= */
-// Noche: de 20:00 a 8:00 (la primera empieza al lanzarlo). Día: de 8:00 a 20:00.
+// Noche: de 20:00 a 10:00 (la primera empieza al lanzarlo). Día: de 10:00 a 20:00.
 // El estado se calcula en cada móvil a partir de las acciones (loboActs), igual que los resultados.
 const ROLES = { lobo: ['🐺', 'Lobo'], vidente: ['🔮', 'Vidente'], bruja: ['🧪', 'Bruja'], cazador: ['🏹', 'Cazador'], aldeano: ['🧑‍🌾', 'Aldeano'] };
 function loboRoles(n) {
@@ -1899,11 +1899,12 @@ function loboRoles(n) {
   for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
   return r;
 }
+const LOBO_DAWN = 10;   // los lobos cazan de 20:00 a 10:00; el pueblo vota de 10:00 a 20:00
 function loboPhases(G, until) {
   const out = []; const m = madridOf(G.from);
-  let start = G.from, endDate = m.h < OPEN_H ? m.date : addDays(m.date, 1), k = 1;
+  let start = G.from, endDate = m.h < LOBO_DAWN ? m.date : addDays(m.date, 1), k = 1;
   for (let guard = 0; guard < 60; guard++) {
-    const nEnd = madridMs(endDate, OPEN_H); out.push({ kind: 'n', k, start, end: nEnd });
+    const nEnd = madridMs(endDate, LOBO_DAWN); out.push({ kind: 'n', k, start, end: nEnd });
     if (nEnd > until) break;
     const dEnd = madridMs(endDate, CLOSE_H); out.push({ kind: 'd', k, start: nEnd, end: dEnd });
     if (dEnd > until) break;
@@ -2339,8 +2340,8 @@ const HELP = {
     `El domingo a las ${CLOSE_H}:00 se cierra: quien tenga el récord gana y elige premio: bajarse 2 puntos, castigar a alguien con +2 o elegir una carta del destino.`]],
   lobo: ['🐺 Lobo y pueblo', 'Partida de varios días', [
     'Cada uno recibe un rol secreto: lobo, vidente, bruja, cazador o aldeano. Míralo en Eventos sin que nadie vea tu pantalla.',
-    'De noche (20:00–8:00) los lobos eligen a quién devorar. La vidente descubre si alguien es lobo; la bruja tiene una poción para salvar y otra para envenenar, una vez cada una.',
-    'De día (8:00–20:00) debatís en el chat y votáis a quién echar. El más votado sale y se descubre su rol. Si hay empate, no sale nadie.',
+    'De noche (20:00–10:00) los lobos eligen a quién devorar. La vidente descubre si alguien es lobo; la bruja tiene una poción para salvar y otra para envenenar, una vez cada una.',
+    'De día (10:00–20:00) debatís en el chat y votáis a quién echar. El más votado sale y se descubre su rol. Si hay empate, no sale nadie.',
     'Si cae el cazador, se lleva a alguien con él. Gana el pueblo si caen todos los lobos; ganan los lobos si llegan a ser tantos como el resto.',
     'Hay 3 chats en «Chats de la partida»: el del pueblo lo leen todos (lobos incluidos), el de los lobos solo la manada y el de los muertos solo quien ha caído. Los muertos ya no escriben en el del pueblo.',
     'Al acabar, todos los del bando perdedor suben +1 en Motivos. Los muertos ya no votan, pero pueden mirar.']],

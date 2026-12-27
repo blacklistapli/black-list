@@ -361,12 +361,12 @@ function loboRoles(n) {
 }
 async function lobo(g) {
   const open = await loboOpen(g);
-  // avisos de cambio de fase: al amanecer (8:00) y al anochecer (20:00)
+  // avisos de cambio de fase: al amanecer (10:00) y al anochecer (20:00)
   for (const d of open) {
     const v = d.data(), uids = (v.players || []).flatMap(p => p.uids || []);
     const mins = Math.floor(now.secs / 60);
     let msg = null;
-    if (mins >= 8 * 60 && mins < 8 * 60 + 30 && Date.now() - v.from > 3600e3) msg = ['lobo_dia', '🐺 Amanece en el pueblo', 'Mira quién ha caído esta noche y vota a quién echar antes de las 20:00.'];
+    if (mins >= 10 * 60 && mins < 10 * 60 + 40 && Date.now() - v.from > 3600e3) msg = ['lobo_dia', '🐺 Amanece en el pueblo', 'Mira quién ha caído esta noche y vota a quién echar antes de las 20:00.'];
     if (mins >= 20 * 60 && mins < 20 * 60 + 40) msg = ['lobo_noche', '🐺 Cae la noche', 'Los lobos salen de caza… Si tienes un papel nocturno, entra en Eventos.'];
     if (msg && await claim(`${msg[0]}_${g}`)) await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title: msg[1], body: msg[2], url: './#eventos' }, 4 * 3600)));
   }
