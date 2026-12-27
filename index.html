@@ -2009,7 +2009,9 @@ function loboHero(txt) {
   const g = lcGame(); if (!g) return ''; const st = loboState(g), n = lcUnread(st);
   return `<button class="lobhero" data-goview="lobo">${lfBanner(st)}<span><b>🐺 ${txt}</b>${n ? `<i>${n} sin leer</i>` : ''}<em>›</em></span></button>`;
 }
-const lobAv = (n, z) => mdkAv(MDK_AV.find(x => normName(x) === normName(n)) || n, z);
+// Nombres de la app que en el librito del Murdoku se escriben de otra forma
+const AV_ALIAS = { miguel: 'Perico', albixu: 'Ane Albizu', albizu: 'Ane Albizu', 'ane rodriguez': 'Ane Rodri', anerodri: 'Ane Rodri', anemugu: 'Ane Mugu', mugu: 'Ane Mugu' };
+const lobAv = (n, z) => { const k = mdkNorm(n).replace(/\s+/g, ' '); return mdkAv(AV_ALIAS[k] || MDK_AV.find(x => mdkNorm(x) === k) || n, z); };
 let lobNight = false;   // «Mi noche» va plegado: así la pantalla se ve igual para todos y nadie delata su rol
 function renderLobo() {
   const gid = lcGame(), top = $('#lobTop'), end = $('#lobEnd');
