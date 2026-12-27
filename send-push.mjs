@@ -367,8 +367,8 @@ async function lobo(g) {
     const mins = Math.floor(now.secs / 60);
     let msg = null;
     if (mins >= 10 * 60 && mins < 10 * 60 + 40 && Date.now() - v.from > 3600e3) msg = ['lobo_dia', '🐺 Amanece en el pueblo', 'Mira quién ha caído esta noche y vota a quién echar antes de las 20:00.'];
-    if (mins >= 20 * 60 && mins < 20 * 60 + 40) msg = ['lobo_noche', '🐺 Cae la noche', 'Los lobos salen de caza… Si tienes un papel nocturno, entra en Eventos.'];
-    if (msg && await claim(`${msg[0]}_${g}`)) await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title: msg[1], body: msg[2], url: './#eventos' }, 4 * 3600)));
+    if (mins >= 20 * 60 && mins < 20 * 60 + 40) msg = ['lobo_noche', '🐺 Cae la noche', 'Los lobos salen de caza… Si tienes un papel nocturno, entra en la pestaña Lobo.'];
+    if (msg && await claim(`${msg[0]}_${g}`)) await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title: msg[1], body: msg[2], url: './#lobo' }, 4 * 3600)));
   }
   // mensajes nuevos en los chats de la partida: aviso neutro (no dice la sala, para no delatar a nadie), como mucho 1 por hora y nunca de 0:00 a 8:00
   if (open.length && now.secs >= H(8)) {
@@ -380,7 +380,7 @@ async function lobo(g) {
         if (Date.now() - (s.loboNotifiedAt || 0) < 3600e3) continue;
         const from = Math.max(s.loboNotifiedAt || 0, (mem[s.uid] || {}).loboReadAt || 0);
         const n = ms.filter(m => m.at > from && m.byUid !== s.uid && m.to.includes(s.uid)).length; if (!n) continue;
-        await send(s, { title: '🐺 Lobo y pueblo', body: `${n} mensaje${n === 1 ? '' : 's'} sin leer en los chats de la partida.`, url: './#eventos' }, 3600);
+        await send(s, { title: '🐺 Lobo y pueblo', body: `${n} mensaje${n === 1 ? '' : 's'} sin leer en los chats de la partida.`, url: './#lobo' }, 3600);
         await s.ref.update({ loboNotifiedAt: Date.now() });
       }
     }
@@ -406,12 +406,12 @@ async function notifyPending(g) {
   for (const [coll, title, body] of [
     ['jokers', '🃏 ¡Eres el nuevo Joker!', 'Nadie lo sabe. Una vez al día puedes trucar votos o minijuegos. Que no te pillen…'],
     ['cards', '🎲 ¡Carta del destino!', 'Te ha llegado una carta del destino. Mírala en la pestaña Eventos.'],
-    ['lobo', '🐺 ¡Empieza Lobo y pueblo!', 'Mira tu rol secreto en la pestaña Eventos, sin que nadie vea tu pantalla.']]) {
+    ['lobo', '🐺 ¡Empieza Lobo y pueblo!', 'Mira tu carta secreta en la pestaña Lobo, sin que nadie vea tu pantalla.']]) {
     const snap = await db.collection(`groups/${g}/${coll}`).where('notify', '==', true).get();
     for (const d of snap.docs) {
       const v = d.data(), uids = v.uids || v.toUids || (v.players || []).flatMap(p => p.uids || []);
       await d.ref.update({ notify: false });
-      await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title, body, url: './#eventos' }, 864e2)));
+      await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title, body, url: coll === 'lobo' ? './#lobo' : './#eventos' }, 864e2)));
       console.log(`Grupo ${g}: aviso pendiente de ${coll}`);
     }
   }

@@ -76,6 +76,15 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px}
 .ok{color:var(--berdea);font-size:13px;margin-top:6px}
 dialog{border:0;padding:0;background:transparent;color:var(--txt);max-width:100vw;width:100%;margin:auto 0 0}
 dialog::backdrop{background:rgba(0,0,0,.6)}
+/* 🐺 Pestaña de la partida */
+.lobhero{display:block;width:100%;padding:0;margin:0 0 14px;border:2px solid #c2410c;border-radius:16px;overflow:hidden;background:#1a1020;color:#fff;font:inherit;text-align:left;cursor:pointer}.lobhero .lfb{margin:0;border-radius:0}
+.lobhero>span{display:flex;align-items:center;gap:8px;padding:12px 14px}.lobhero>span b{flex:1;font-size:17px;font-weight:900}.lobhero>span i{font-style:normal;background:var(--danger);border-radius:10px;padding:2px 9px;font-size:13px;font-weight:800}.lobhero em{font-style:normal;font-size:24px;line-height:1;color:#fb923c}
+.lobtop .lfb{height:min(56vw,250px);margin:-4px 0 0;border-radius:20px}.lobtop .lfb .orb{width:64px;height:64px;right:34px;top:24px}.lobtop .lfb .cap{left:20px;top:18px}.lobtop .lfb .cap b{font-size:38px}.lobtop .lfb .cap small{display:block;font-size:16px;line-height:1.25;max-width:52vw}
+.lobsay{margin:12px 2px 14px;font-size:17px;line-height:1.4}.lobbtns{display:flex;gap:10px;margin:0 0 12px}.lobbtns button{flex:1;display:grid;grid-template-columns:auto 1fr;column-gap:11px;align-items:center;text-align:left;min-height:68px;padding:10px 14px;border-radius:16px;border:1px solid #6b4a86;background:#251a38;color:#fff;font:inherit;cursor:pointer}
+.lobbtns span{grid-row:1/3;font-size:28px;line-height:1}.lobbtns b{font-size:17px;font-weight:900;align-self:end}.lobbtns small{font-size:13px;color:#d5c6e6;align-self:start}.lobbtns .on{background:#3d2a5e}.lobbtns .vote{background:#c2410c;border-color:#fb923c}.lobbtns .vote small{color:#ffe4d3}.lobact{margin:0 0 12px}.lobact>:last-child{margin-bottom:0!important}
+#lobChat{margin:0 0 16px}.lobgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:14px 6px;margin:0 0 18px}.lobgrid>div{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}.lobgrid .mav{line-height:58px;font-size:24px}.lobgrid b{font-size:13px;margin-top:4px;line-height:1.2}.lobgrid small{font-size:12px;color:var(--mut)}.lobgrid i{position:absolute;top:34px;left:calc(50% + 12px);font-style:normal;font-size:20px}.lobgrid .rip .mav{filter:grayscale(1) brightness(.5)}.lobgrid .rip b{color:var(--mut);text-decoration:line-through}
+.loblog{padding:4px 14px;margin:0 0 16px}.loblog>div{padding:10px 0;display:flex;flex-direction:column;gap:2px;font-size:15px}.loblog>div+div{border-top:1px solid var(--line)}.loblog span{color:var(--mut)}
+#lchat.inl{position:relative;height:min(62dvh,520px);z-index:0;border-radius:20px;overflow:hidden;padding-top:0}#lchat.inl .lcf{padding-bottom:10px}#lchat.inl .lcw{padding-bottom:14px}#lchat.inl .lce{margin-top:15vh}.lce span{display:block;font-size:38px;margin-bottom:8px}
 /* 💬 Chats de Lobo y pueblo */
 #lchat{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:45;display:flex;flex-direction:column;background:linear-gradient(#1b2547,#111214 55%);padding-top:env(safe-area-inset-top)}
 #lchat[data-room=lobos]{background:linear-gradient(#4a0d17,#140a0c 60%)}#lchat[data-room=muertos]{background:linear-gradient(#20403f,#0b1213 60%)}
@@ -273,6 +282,7 @@ body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding:4px 0 env(safe-area-inset-bottom)}
 .nav button{position:relative;background:none;border:0;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:12px;font-weight:700;padding:8px 0 6px;min-height:54px;cursor:pointer}
 .nav button svg{width:22px;height:22px}
+.nav.five{grid-template-columns:repeat(5,minmax(0,1fr))}.nav button[hidden]{display:none}#navLobo{color:#fb923c}#navLobo.on::before{background:#fb923c}#navLobo svg{width:27px;height:27px;margin:-3px 0 -2px}
 .nav button.on{color:var(--txt)}
 .nav button.on::before{content:"";position:absolute;top:-5px;left:32%;right:32%;height:3px;border-radius:2px;background:var(--txt)}
 .nav .badge{position:absolute;top:2px;left:56%;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center;box-sizing:border-box}
@@ -387,10 +397,11 @@ details.sec>div{padding:0 0 14px}
 <main>
   <div id="view-hoy"></div>
   <div id="view-listas" hidden></div>
+  <div id="view-lobo" hidden><div id="lobTop"></div><div id="lobChat"></div><div id="lobEnd"></div></div>
   <div id="view-txat" hidden></div>
   <div id="view-eventos" hidden></div>
 </main>
-<nav class="nav" id="nav"><button data-view="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Hoy<span class="badge" id="qBadge" hidden></span></button><button data-view="listas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Listas<span class="badge" id="lBadge" hidden></span></button><button data-view="txat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat<span class="badge" id="cBadge" hidden></span></button><button data-view="eventos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>Eventos<span class="badge" id="eBadge" hidden></span></button></nav>
+<nav class="nav" id="nav"><button data-view="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Hoy<span class="badge" id="qBadge" hidden></span></button><button data-view="listas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Listas<span class="badge" id="lBadge" hidden></span></button><button data-view="lobo" id="navLobo" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 2l5 5h6l5-5 1 9 2 4-5 3-4 5-2 1-2-1-4-5-5-3 2-4z"/><path d="M7.6 11.6l3.2 1.5-1.2 1.2zM16.4 11.6l-3.2 1.5 1.2 1.2z" fill="var(--bg)"/></svg>Lobo<span class="badge" id="wBadge" hidden></span></button><button data-view="txat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat<span class="badge" id="cBadge" hidden></span></button><button data-view="eventos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>Eventos<span class="badge" id="eBadge" hidden></span></button></nav>
 
 <button class="fab" id="fab" aria-label="Nuevo motivo">🎤</button>
 <div class="chatbar" id="chatbar" hidden>
@@ -1139,7 +1150,7 @@ function calcPreguntas() {
 const per2 = () => Math.max(5, parseInt(state.settings.per2) || DEFAULT_PER2);
 
 /* ======================= render ======================= */
-const VIEWS = ['hoy', 'listas', 'txat', 'eventos'];
+const VIEWS = ['hoy', 'listas', 'lobo', 'txat', 'eventos'];   // «lobo» solo se ve mientras hay partida (y 2 días después)
 const OLD_VIEWS = { galderak: 'hoy', motiboak: 'listas' };
 let view = (h => VIEWS.includes(h) ? h : OLD_VIEWS[h] || 'hoy')(location.hash.slice(1));
 let listSeg = ls.get('lb_seg', 'mot');   // Listas: 'mot' (Motivos) o 'preg' (Preguntas)
@@ -1157,9 +1168,11 @@ function setView(v, dir) {
   if (v !== 'txat') $('#stkPanel').hidden = true;
   history.replaceState(null, '', v === 'hoy' ? '#' : '#' + v);
   if (v === 'txat') chatStick = true;
+  if (v !== 'lobo') { lobNight = false; lcRoom = 'pueblo'; lcBig(false); }
   if (v === 'hoy') store && store.ensureDay(today()).catch(console.error);
   scrollTo(0, 0);
   render();
+  if (v === 'lobo') lcPaint(true);
 }
 function avatar(name) { return esc((name || '?').trim().charAt(0).toUpperCase()); }
 
@@ -1317,7 +1330,7 @@ function hoyStrip() {
     return `<button class="evstrip" data-arcprize="${esc(cw)}" style="border-color:#f2c230"><span style="font-size:22px">🏆</span><span style="flex:1;min-width:0"><b>¡Has ganado el Arcade!</b><br><span class="muted" style="font-size:12px">Toca para elegir tu premio</span></span><span class="muted">›</span></button>`;
   const lg = currentLobo();
   if (lg) { const st = loboState(lg), ph = st.cur, P = st.players[st.idxOf(store.voter)];
-    return `<button class="evstrip" data-goview="eventos" style="border-color:#c2410c"><span style="font-size:22px">🐺</span><span style="flex:1;min-width:0"><b>Lobo y pueblo · ${phaseName(ph)}</b><br><span class="muted" style="font-size:12px">${!P ? 'Puedes mirar la partida' : !P.alive ? 'Has caído · puedes mirar' : ph && ph.kind === 'd' ? 'Vota a quién echar del pueblo' : 'Es de noche… toca para ver tu rol'}</span></span><span class="muted">›</span></button>`; }
+    return loboHero(P && P.alive && ph && ph.kind === 'd' ? 'Entra a debatir y votar' : 'Entrar en la partida'); }
   const j = currentJoker(); if (!j || jokerCaught(j) || loboActive()) return '';
   const mine = amJoker(), acted = mine && state.jokerActs[`${today()}_${store.voter}`];
   return `<button class="evstrip" data-goview="eventos" style="border-color:#8b5cf6"><span style="font-size:22px">🃏</span><span style="flex:1;min-width:0"><b>${mine ? 'Eres el Joker (secreto)' : 'Hay un Joker suelto'}</b><br><span class="muted" style="font-size:12px">${mine ? (acted ? 'Hoy ya has actuado' : 'Aún puedes actuar hoy · toca aquí') : 'Manipula votos y juegos · toca para acusar'}</span></span><span class="muted">›</span></button>`;
@@ -1414,7 +1427,7 @@ function renderEventos() {
   const mineCards = myCards();
   act += mdkCard();
   act += arcadePanel();
-  act += loboPanel();
+  if (lcGame()) act += loboHero('Entrar en la partida');
   if (mineCards.length) act += cardBanner(true);
   act += jokerPanel();
   if (gameOf(t) && phase() !== 'cerrada') {
@@ -1991,37 +2004,35 @@ function loboAnnounce(st) {
     if (!st.G.endedAt) store.patch('lobo', st.gid, { endedAt: st.endAt, winner: st.winner }).catch(() => {});
   }
 }
-function loboPanel() {
-  const gid = currentLobo() || (() => { const l = lastLobo(); return l && Date.now() - (state.lobo[l].endedAt || loboState(l).endAt || 0) < 2 * DAY ? l : null; })();
-  if (!gid) return '';
-  const st = loboState(gid); loboAnnounce(st);
-  const me1 = st.idxOf(store.voter), P = st.players[me1], ph = st.cur;
-  const alive = st.players.map((p, i) => ({ ...p, i })).filter(p => p.alive);
-  let html = `<div class="evcard" style="border-color:#c2410c">${lfBanner(st)}<div class="evt"><span>🐺 Lobo y pueblo</span><span class="tag" style="color:${st.winner ? 'var(--mut)' : '#fb923c'}">${st.winner ? 'TERMINADO' : 'ACTIVO'}</span></div>`;
-  if (st.winner) {
-    html += `<p style="margin:6px 0 8px">Ganan <b>${st.winner === 'lobos' ? 'los lobos 🐺' : 'el pueblo 🧑‍🌾'}</b>. El bando perdedor ha subido +1 en Motivos.</p>`;
-  } else {
-    const endsAt = ph ? new Date(ph.end).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
-    html += `<p class="muted" style="margin:4px 0 10px">${ph && ph.kind === 'n' ? `Es de noche: los lobos eligen víctima. Amanece a las ${endsAt}.` : `Es de día: debatid en el chat y votad a quién echar. Se cierra a las ${endsAt}.`} Quedan ${alive.length} vivos.</p>`;
-  }
+// Acceso grande a la partida (en Hoy y en Eventos)
+function loboHero(txt) {
+  const g = lcGame(); if (!g) return ''; const st = loboState(g), n = lcUnread(st);
+  return `<button class="lobhero" data-goview="lobo">${lfBanner(st)}<span><b>🐺 ${txt}</b>${n ? `<i>${n} sin leer</i>` : ''}<em>›</em></span></button>`;
+}
+const lobAv = (n, z) => mdkAv(MDK_AV.find(x => normName(x) === normName(n)) || n, z);
+let lobNight = false;   // «Mi noche» va plegado: así la pantalla se ve igual para todos y nadie delata su rol
+function renderLobo() {
+  const gid = lcGame(), top = $('#lobTop'), end = $('#lobEnd');
+  if (!gid) { top.innerHTML = '<div class="card" style="text-align:center;padding:40px 20px"><div style="font-size:52px">🐺</div><p style="font-weight:800;font-size:18px">Ahora no hay partida</p><p class="muted">Cuando empiece una, aparecerá aquí.</p></div>'; end.innerHTML = ''; $('#lobChat').hidden = true; return; }
+  const st = loboState(gid), me1 = st.idxOf(store.voter), P = st.players[me1], ph = st.cur, on = !st.winner && ph && !st.G.endedAt;
+  const alive = st.players.filter(p => p.alive).length, night = ph && ph.kind === 'n';
+  const endsAt = ph ? new Date(ph.end).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
+  let h = `<div class="lobtop">${lfBanner(st, true)}</div><p class="lobsay">${st.winner ? `Ganan <b>${st.winner === 'lobos' ? 'los lobos' : 'el pueblo'}</b>. El bando perdedor sube +1 en Motivos.` : !on ? 'La partida se ha cancelado.' : night ? `Los lobos cazan hasta las <b>${endsAt}</b>. Quedan <b>${alive}</b> vivos.` : `Debatid y votad a quién echar antes de las <b>${endsAt}</b>. Quedan <b>${alive}</b> vivos.`}</p>`;
   if (P) {
-    html += `<button class="evstrip" data-lobo="role" style="margin:0 0 10px"><span style="font-size:22px">🂠</span><span style="flex:1"><b>Ver mi carta</b><br><span class="muted" style="font-size:12px">${P.alive ? 'Tu rol secreto. Que nadie mire tu pantalla' : 'Has caído: ya no votas, pero puedes mirar'}</span></span></button>`;
-    if (!st.winner && ph && P.alive) html += loboActions(st, me1, ph);
-    if (!st.winner && !P.alive && P.role === 'cazador' && !st.shotUsed) {
-      const myShot = st.acts.find(a => a.kind === 'shot' && P.uids.includes(a.uid));
-      html += myShot ? `<p class="ok">🏹 Has disparado a ${esc(st.players[myShot.target].name)}. Se verá al acabar esta fase.</p>`
-        : `<button class="btn pri" style="width:100%;margin:0 0 10px" data-lobo="shot">🏹 Último disparo: llévate a alguien</button>`;
-    }
-  } else if (!st.winner) html += `<p class="muted">No juegas en esta partida (no estabas activo cuando empezó), pero puedes mirar.</p>`;
-  { const n = lcUnread(st); html += `<button class="btn pri" data-lobo="chats" style="width:100%;margin:0 0 10px">💬 Chats de la partida${n ? ` · ${n} sin leer` : ''}</button>`; }
-  // vivos / caídos
-  html += `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;font-size:14px">Jugadores (${alive.length} vivos de ${st.players.length})</summary><div style="margin-top:6px">` +
-    st.players.map(p => `<div class="person-row" style="font-size:14px"><span style="${p.alive ? '' : 'text-decoration:line-through;color:var(--mut)'}">${esc(p.name)}</span><span class="muted" style="font-size:12px">${p.alive && !st.winner ? 'vivo' : roleTxt(p.role)}</span></div>`).join('') + `</div></details>`;
-  // crónica
-  if (st.log.length) html += `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;font-size:14px">Qué ha pasado</summary><div style="margin-top:6px">` +
-    [...st.log].reverse().map(L => `<div style="padding:6px 0;border-top:1px solid var(--line);font-size:14px"><b>${phaseName(L.ph)}:</b> ${L.deaths.length ? L.deaths.map(x => `${esc(st.players[x.i].name)} (${esc(roleTxt(st.players[x.i].role))}), ${HOW[x.how]}`).join('; ') : L.ph.kind === 'n' ? 'no murió nadie' : L.tie ? 'empate, nadie fuera' : 'nadie fuera'}</div>`).join('') + `</div></details>`;
-  html += `<div class="row" style="margin-top:10px"><button class="btn sm" style="flex:0 0 auto" data-help="lobo">Cómo funciona</button></div></div>`;
-  return html;
+    h += `<div class="lobbtns"><button data-lobo="role"><span>🂠</span><b>Mi carta</b><small>Rol secreto</small></button>` +
+      (on && P.alive ? night ? `<button data-lobo="night" class="${lobNight ? 'on' : ''}"><span>🌙</span><b>Mi noche</b><small>${lobNight ? 'Toca para esconder' : 'Ábrela a solas'}</small></button>`
+        : `<button data-lobo="vote" class="vote"><span>🗳️</span><b>Votar</b><small>A quién echar</small></button>` : '') + `</div>`;
+    if (on && P.alive && (!night || lobNight)) h += `<div class="card lobact">${loboActions(st, me1, ph)}</div>`;
+    if (!P.alive) h += `<div class="card lobact"><p style="margin:0"><b>💀 Has caído.</b> Ya no votas. Habla con los demás en el chat de los muertos y no cuentes nada fuera.</p>${
+      on && P.role === 'cazador' && !st.shotUsed ? (x => x ? `<p class="ok" style="margin:10px 0 0">🏹 Has disparado a ${esc(st.players[x.target].name)}. Se verá al acabar esta fase.</p>` : `<button class="btn pri" style="width:100%;margin-top:10px" data-lobo="shot">🏹 Último disparo: llévate a alguien</button>`)(st.acts.find(a => a.kind === 'shot' && P.uids.includes(a.uid))) : ''}</div>`;
+  } else if (on) h += `<p class="muted" style="margin:0 0 12px">No juegas esta partida, pero puedes seguirla y leer el chat del pueblo.</p>`;
+  if (top._h !== h) { top.innerHTML = h; top._h = h; }   // solo se repinta si cambia, para no cortar las animaciones
+  let e = `<div class="sechead"><h3>${st.winner ? 'Quién era quién' : `Jugadores · ${alive} de ${st.players.length} vivos`}</h3></div><div class="lobgrid">` +
+    [...st.players].sort((a, b) => b.alive - a.alive).map(p => `<div class="${p.alive ? '' : 'rip'}">${lobAv(p.name, 58)}${p.alive ? '' : '<i>💀</i>'}<b>${esc(p.name)}</b>${p.alive && !st.winner ? '' : `<small>${roleTxt(p.role)}</small>`}</div>`).join('') + `</div>`;
+  if (st.log.length) e += `<div class="sechead"><h3>Qué ha pasado</h3></div><div class="card loblog">` + [...st.log].reverse().map(L => `<div><b>${phaseName(L.ph)}</b><span>${L.deaths.length ? L.deaths.map(x => `${esc(st.players[x.i].name)} (${esc(roleTxt(st.players[x.i].role))}), ${HOW[x.how]}`).join('; ') : L.ph.kind === 'n' ? 'No murió nadie' : L.tie ? 'Empate, nadie fuera' : 'Nadie fuera'}</span></div>`).join('') + `</div>`;
+  e += `<button class="btn" style="width:100%;margin:0 0 8px" data-help="lobo">Cómo funciona</button>`;
+  if (end._h !== e) { end.innerHTML = e; end._h = e; }
+  $('#lobChat').hidden = false; lcMount(); lcPaint();
 }
 function loboActions(st, me1, ph) {
   const P = st.players[me1], others = st.players.map((p, i) => ({ ...p, i })).filter(p => p.alive && p.i !== me1);
@@ -2030,7 +2041,7 @@ function loboActions(st, me1, ph) {
   if (ph.kind === 'd') {
     const v = mine('vote', ph.k); const nv = Object.keys(st.latest('vote', ph.k, i => st.players[i].alive)).length;
     h += `<p style="margin:0 0 8px">${v ? `Tu voto: <b>${esc(st.players[v.target].name)}</b>` : 'Aún no has votado.'} <span class="muted">(${nv} de ${st.players.filter(p => p.alive).length} han votado)</span></p>
-      <button class="btn ${v ? '' : 'pri'}" style="width:100%;margin:0 0 10px" data-lobo="vote">${v ? 'Cambiar voto' : '🗳️ Votar a quién echar'}</button>`;
+`;
   } else if (P.role === 'lobo') {
     const kills = st.latest('kill', ph.k, i => st.players[i].alive && st.players[i].role === 'lobo');
     const v = Object.entries(kills).map(([i, a]) => `${esc(st.players[i].name)} → ${esc(st.players[a.target].name)}`).join(' · ');
@@ -2057,26 +2068,33 @@ function loboActions(st, me1, ph) {
 const LC = { pueblo: ['🏘️', 'Pueblo'], lobos: ['🐺', 'Lobos'], muertos: ['💀', 'Muertos'] };
 let lcRoom = 'pueblo';
 const lcGame = () => { const g = currentLobo(); if (g) return g; const l = lastLobo(); return l && Date.now() - (state.lobo[l].endedAt || loboState(l).endAt || 0) < 2 * DAY ? l : null; };
-function lcRooms(st) {
-  const P = st.players[st.idxOf(store.voter)], end = !!(st.winner || st.G.endedAt), out = [];
-  out.push({ id: 'pueblo', write: !!P && P.alive && !end, why: end ? 'La partida ha terminado.' : !P ? 'No juegas esta partida: solo puedes leer.' : 'Has caído: aquí ya solo puedes leer. Habla con los muertos.', sub: 'Lo leen todos, lobos incluidos', to: st.players });
-  if (P && P.role === 'lobo') out.push({ id: 'lobos', write: P.alive && !end, why: end ? 'La partida ha terminado.' : 'Has caído: la manada sigue sin ti.', sub: 'Solo la manada: ' + st.players.filter(p => p.role === 'lobo').map(p => p.name + (p.alive ? '' : ' 💀')).join(', '), to: st.players.filter(p => p.role === 'lobo') });
-  if (P && !P.alive) out.push({ id: 'muertos', write: !end, why: 'La partida ha terminado.', sub: 'Solo quienes han caído. Los vivos no lo ven', to: st.players.filter(p => !p.alive) });
-  return out;
+function lcRooms(st) {   // las 3 salas salen siempre para todos; lock = no puedes entrar
+  const P = st.players[st.idxOf(store.voter)], end = !!(st.winner || st.G.endedAt), W = st.players.filter(p => p.role === 'lobo'), wolf = !!P && P.role === 'lobo', dead = !!P && !P.alive;
+  return [
+    { id: 'pueblo', write: !!P && P.alive && !end, why: end ? 'La partida ha terminado.' : !P ? 'No juegas esta partida: solo puedes leer.' : 'Has caído: aquí ya solo puedes leer.', sub: 'Lo leen todos, lobos incluidos', to: st.players },
+    { id: 'lobos', lock: !wolf && 'Aquí solo entra la manada.', write: wolf && P.alive && !end, why: end ? 'La partida ha terminado.' : 'Has caído: la manada sigue sin ti.', sub: wolf ? 'La manada: ' + W.map(p => p.name + (p.alive ? '' : ' 💀')).join(', ') : 'Privado', to: W },
+    { id: 'muertos', lock: !dead && 'Aquí solo entra quien ha caído.', write: dead && !end, why: 'La partida ha terminado.', sub: dead ? 'Solo quienes han caído. Los vivos no lo ven' : 'Privado', to: st.players.filter(p => !p.alive) }];
 }
 const lcMsgs = (gid, room) => Object.entries(state.loboChat).filter(([, m]) => m.gameId === gid && (m.room || 'lobos') === room).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.at - b.at).slice(-200);
 const lcKey = (gid, room) => `lb_lc_${gid}_${room}`;
 const lcNew = (st, room) => { const t = ls.get(lcKey(st.gid, room), 0); return lcMsgs(st.gid, room).filter(m => m.at > t && m.byUid !== store.voter).length; };
-const lcUnread = st => lcRooms(st).reduce((n, r) => n + lcNew(st, r.id), 0);
-function lcOpen() {
-  if (!lcGame() || $('#lchat')) return; lcRoom = 'pueblo';
-  const el = document.createElement('div'); el.id = 'lchat';
-  el.innerHTML = `<div class="lch"><button class="iconbtn" data-lcx aria-label="Cerrar">✕</button><div class="lct" role="tablist"></div></div><p class="lcs"></p><div class="lcm"></div>
+const lcUnread = st => lcRooms(st).filter(r => !r.lock).reduce((n, r) => n + lcNew(st, r.id), 0);
+function lcOpen() { if (!lcGame()) return; if (view !== 'lobo') setView('lobo', 'left'); else renderLobo(); lcBig(true); }
+// Dentro de la pestaña va en pequeño; ⤢ lo pone a pantalla completa
+function lcBig(on) {
+  const el = $('#lchat'); if (!el || el.classList.contains('inl') === !on) return;
+  el.classList.toggle('inl', !on); document.body.style.overflow = on ? 'hidden' : ''; el.style.height = el.style.top = '';
+  const x = el.querySelector('[data-lcx]'); x.textContent = on ? '✕' : '⤢'; x.setAttribute('aria-label', on ? 'Cerrar' : 'Ver a pantalla completa'); lcPaint(true);
+}
+function lcMount() {
+  if ($('#lchat')) return; lcRoom = 'pueblo';
+  const el = document.createElement('div'); el.id = 'lchat'; el.className = 'inl';
+  el.innerHTML = `<div class="lch"><div class="lct" role="tablist"></div><button class="iconbtn" data-lcx aria-label="Ver a pantalla completa">⤢</button></div><p class="lcs"></p><div class="lcm"></div>
     <form class="lcf"><textarea rows="1" maxlength="300" placeholder="Mensaje"></textarea><button class="btn pri" aria-label="Enviar">➤</button></form><p class="lcw"></p>`;
-  document.body.appendChild(el); document.body.style.overflow = 'hidden';
-  const vv = window.visualViewport, fit = () => { if (!vv || !el.isConnected) return; el.style.height = vv.height + 'px'; el.style.top = vv.offsetTop + 'px'; lcPaint(true); };   // que el teclado no tape el cuadro
-  if (vv) { vv.addEventListener('resize', fit); el._off = () => vv.removeEventListener('resize', fit); }
-  el.addEventListener('click', e => { if (e.target.closest('[data-lcx]')) { lcClose(); return; } const t = e.target.closest('[data-lcr]'); if (t) { lcRoom = t.dataset.lcr; lcPaint(true); } });
+  $('#lobChat').appendChild(el);
+  const vv = window.visualViewport, fit = () => { if (!vv || el.classList.contains('inl')) return; el.style.height = vv.height + 'px'; el.style.top = vv.offsetTop + 'px'; lcPaint(true); };   // que el teclado no tape el cuadro
+  if (vv) vv.addEventListener('resize', fit);
+  el.addEventListener('click', e => { if (e.target.closest('[data-lcx]')) { lcBig(el.classList.contains('inl')); return; } const t = e.target.closest('[data-lcr]'); if (t) { lcRoom = t.dataset.lcr; lcPaint(true); } });
   const ta = el.querySelector('textarea'), grow = () => { ta.style.height = ''; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; }; ta.addEventListener('input', grow);
   el.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const text = ta.value.trim(), st = loboState(lcGame()), R = st && lcRooms(st).find(r => r.id === lcRoom); if (!text || !R || !R.write) return;
     ta.value = ''; grow(); ta.focus();
@@ -2084,23 +2102,26 @@ function lcOpen() {
     catch (err) { console.error(err); if (!ta.value) ta.value = text; toast(fbWhy(err)); } });
   lcPaint(true);
 }
-function lcClose() { const el = $('#lchat'); if (!el) return; el._off && el._off(); el.remove(); document.body.style.overflow = ''; render(); }
 function lcPaint(stick) {
-  const el = $('#lchat'); if (!el) return; const gid = lcGame(); if (!gid) { lcClose(); return; }
+  const el = $('#lchat'), gid = lcGame(); if (!el || view !== 'lobo') return; if (!gid) { lcBig(false); return; }
   const st = loboState(gid), rooms = lcRooms(st), R = rooms.find(r => r.id === lcRoom) || rooms[0]; lcRoom = R.id; el.dataset.room = R.id;
-  ls.set(lcKey(gid, R.id), Date.now());
-  if (Date.now() - (lcPaint.mark || 0) > 60000) { lcPaint.mark = Date.now(); store.markLoboRead().catch(() => {}); }
-  el.querySelector('.lct').innerHTML = rooms.map(r => { const n = r.id === R.id ? 0 : lcNew(st, r.id); return `<button role="tab" data-lcr="${r.id}" class="${r.id === R.id ? 'on' : ''}">${LC[r.id][0]} ${LC[r.id][1]}${n ? `<i>${n}</i>` : ''}</button>`; }).join('');
+  const vis = !document.hidden && (!el.classList.contains('inl') || el.getBoundingClientRect().top < innerHeight - 170);   // solo cuenta como leído si se ve
+  if (vis && !R.lock) ls.set(lcKey(gid, R.id), Date.now());
+  if (vis && Date.now() - (lcPaint.mark || 0) > 60000) { lcPaint.mark = Date.now(); store.markLoboRead().catch(() => {}); }
+  el.querySelector('.lct').innerHTML = rooms.map(r => { const n = r.id !== 'pueblo' || r.id === R.id ? 0 : lcNew(st, r.id); return `<button role="tab" data-lcr="${r.id}" class="${r.id === R.id ? 'on' : ''}">${LC[r.id][0]} ${LC[r.id][1]}${n ? `<i>${n}</i>` : ''}</button>`; }).join('');
   el.querySelector('.lcs').textContent = R.sub;
-  const box = el.querySelector('.lcm'), end = stick || box.scrollHeight - box.scrollTop - box.clientHeight < 90, ms = lcMsgs(gid, R.id); let day = '';
+  const box = el.querySelector('.lcm'), end = stick || box.scrollHeight - box.scrollTop - box.clientHeight < 90, ms = R.lock ? [] : lcMsgs(gid, R.id); let day = '';
   box.innerHTML = ms.map(m => { const d = dayLabel(m.at), sep = d !== day ? `<div class="daysep">${esc(d)}</div>` : ''; day = d; const mine = m.byUid === store.voter, i = st.idxOf(m.byUid);
     return `${sep}<div class="msg ${mine ? 'mine' : ''}"><div class="mhead">${mine ? '' : `<b>${esc(m.by || '¿?')}${R.id !== 'muertos' && i >= 0 && !st.players[i].alive ? ' 💀' : ''}</b>`}<span>${new Date(m.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span></div><div class="bubble">${fmtMsg(m.text || '').html}</div></div>`; }).join('')
-    || `<p class="lce">${{ pueblo: 'Nadie ha dicho nada. ¿Quién te parece sospechoso?', lobos: 'Poneos de acuerdo aquí: ¿a quién devoráis?', muertos: 'Aquí ya no hay secretos. Comentad la jugada.' }[R.id]}</p>`;
+    || `<p class="lce">${R.lock ? `<span>🔒</span>${R.lock}` : { pueblo: 'Nadie ha dicho nada. ¿Quién te parece sospechoso?', lobos: 'Poneos de acuerdo aquí: ¿a quién devoráis?', muertos: 'Aquí ya no hay secretos. Comentad la jugada.' }[R.id]}</p>`;
   if (end) box.scrollTop = box.scrollHeight;
-  el.querySelector('form').hidden = !R.write; const w = el.querySelector('.lcw'); w.hidden = R.write; w.textContent = R.why;
+  el.querySelector('form').hidden = !R.write; const w = el.querySelector('.lcw'); w.hidden = R.write || !!R.lock; w.textContent = R.why;
 }
+{ let tm = 0; addEventListener('scroll', () => { if (view === 'lobo' && !tm) tm = setTimeout(() => { tm = 0; lcPaint(); updateEvBadge(); }, 400); }, { passive: true });
+  setInterval(() => { if (store && view === 'lobo' && !document.hidden) { renderLobo(); updateEvBadge(); } }, 30000); }
 async function loboDo(kind) {
   if (kind === 'chats') { lcOpen(); return; }
+  if (kind === 'night') { lobNight = !lobNight; renderLobo(); return; }
   if (kind === 'role') { const g = currentLobo() || lastLobo(), s0 = g && loboState(g), p0 = s0 && s0.players[s0.idxOf(store.voter)]; if (!p0) return;
     const mates = p0.role === 'lobo' ? s0.players.filter(x => x.role === 'lobo' && x !== p0).map(x => x.name) : [];
     LF.role(p0.role, mates.length ? 'Tu manada: ' + mates.join(', ') : ''); return; }
@@ -2155,9 +2176,9 @@ async function launchLobo() {
   const roles = loboRoles(ps.length), w = roles.filter(r => r === 'lobo').length;
   try { await store.put('lobo', uid(), { from: Date.now(), players: ps.map((p, i) => ({ name: p.name, uids: p.uids, role: roles[i] })), notify: true }); }
   catch (e) { console.error(e); await askConfirm('🐺 No se ha podido empezar. ' + fbWhy(e) + '.'); return; }
-  say(`🐺 ¡Empieza Lobo y pueblo! Entre vosotros hay ${w} ${w === 1 ? 'lobo' : 'lobos'}. Mirad vuestra carta en Eventos (sin que nadie vea la pantalla). Esta noche, los lobos atacan…`);
+  say(`🐺 ¡Empieza Lobo y pueblo! Entre vosotros hay ${w} ${w === 1 ? 'lobo' : 'lobos'}. Mirad vuestra carta en la pestaña Lobo (sin que nadie vea la pantalla). Esta noche, los lobos atacan…`);
   if ($('#dlgSettings').open) $('#dlgSettings').close();
-  setView('eventos', 'left');
+  setView('lobo', 'left');
 }
 
 /* ---------- 🎬 Animaciones de Lobo y pueblo ---------- */
@@ -2231,12 +2252,12 @@ function lfFlask(c, skull) {
   return `<svg class="art" viewBox="0 0 200 200"><g class="pour"><path d="M82 30h36v44l42 78c10 20-2 38-22 38H62c-20 0-32-18-22-38l42-78z" fill="#e8f3ff" opacity=".28"/><path d="M62 118h76l20 36c8 18 0 30-18 30H60c-18 0-26-12-18-30z" fill="${c}"/><path d="M82 30h36v44l42 78c10 20-2 38-22 38H62c-20 0-32-18-22-38l42-78z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/><path d="M78 16h44v18H78z" fill="#a9713f"/>${skull ? '<g fill="#fff"><path d="M78 146a22 20 0 1 1 44 0c0 8-4 12-8 14v10H86v-10c-4-2-8-6-8-14z"/><g fill="#3a1155"><circle cx="91" cy="148" r="6"/><circle cx="109" cy="148" r="6"/></g></g>' : '<path d="M92 132h16v13h13v16h-13v13H92v-13H79v-16h13z" fill="#fff"/>'}</g></svg>`;
 }
 // Cabecera animada del panel
-function lfBanner(st) {
+function lfBanner(st, big) {
   const ph = st.cur, end = !ph || st.winner, night = end ? st.winner === 'lobos' : ph.kind === 'n', blood = st.winner === 'lobos';
   const left = ph ? Math.max(0, ph.end - Date.now()) : 0, hh = Math.floor(left / 3600e3), mm = Math.floor(left % 3600e3 / 60e3);
   const c = night ? (blood ? '#1a0409' : '#0a0e26') : '#4b7a4f', c2 = night ? (blood ? '#3a0a18' : '#1c2350') : '#7fa86f', wall = night ? '#2c2a4f' : '#f2dfc0', roof = night ? '#141230' : '#a2503a', lit = night ? '#ffd257' : '#cfe8f5';
   return `<div class="lfb ${night ? 'n' : 'd'} ${blood ? 'blood' : ''}">${night ? lfStars(16) : ''}<div class="orb"></div>
-    <svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 100C60 74 130 92 190 88S310 66 360 80V132H0z" fill="${c2}"/>${night ? `<path transform="translate(292 38) scale(.4)" d="${LF_WOLF}" fill="${c}"/>` : ''}
+    <svg viewBox="0 0 360 132" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 100C60 74 130 92 190 88S310 66 360 80V132H0z" fill="${c2}"/>${night ? `<path transform="translate(${big ? '236 34' : '292 38'}) scale(.4)" d="${LF_WOLF}" fill="${c}"/>` : ''}
     ${lfHouse(96, 92, 30, 24, wall, roof, lit)}${lfHouse(140, 96, 24, 20, wall, roof, lit)}${lfHouse(196, 92, 32, 25, wall, roof, lit)}<path d="M0 118C90 106 220 116 360 108V132H0z" fill="${c}"/>${lfPine(24, 72, .62, c)}${lfPine(56, 84, .46, c)}${lfPine(262, 82, .48, c)}
     ${night && !end ? '<g fill="#ffcf3f"><g class="eye"><circle cx="26" cy="110" r="2.2"/><circle cx="34" cy="110" r="2.2"/></g><g class="eye" style="animation-delay:1.7s"><circle cx="262" cy="116" r="2"/><circle cx="269" cy="116" r="2"/></g></g>' : ''}</svg>
     <div class="cap"><b>${end ? (st.winner ? (blood ? 'Ganan los lobos' : 'Gana el pueblo') : 'Terminada') : `${night ? 'Noche' : 'Día'} ${ph.k}`}</b><small>${end ? 'Partida terminada' : `${night ? 'Amanece' : 'Se cierra la votación'} en ${hh ? hh + ' h ' : ''}${mm} min`}</small></div></div>`;
@@ -2339,11 +2360,11 @@ const HELP = {
     `Se guarda tu mejor puntuación y todos ven el ranking. No da ni quita puntos por jugar.`,
     `El domingo a las ${CLOSE_H}:00 se cierra: quien tenga el récord gana y elige premio: bajarse 2 puntos, castigar a alguien con +2 o elegir una carta del destino.`]],
   lobo: ['🐺 Lobo y pueblo', 'Partida de varios días', [
-    'Cada uno recibe un rol secreto: lobo, vidente, bruja, cazador o aldeano. Míralo en Eventos sin que nadie vea tu pantalla.',
+    'Cada uno recibe un rol secreto: lobo, vidente, bruja, cazador o aldeano. Míralo en «Mi carta», en la pestaña Lobo, sin que nadie vea tu pantalla. Si tienes poder, úsalo en «Mi noche».',
     'De noche (20:00–10:00) los lobos eligen a quién devorar. La vidente descubre si alguien es lobo; la bruja tiene una poción para salvar y otra para envenenar, una vez cada una.',
     'De día (10:00–20:00) debatís en el chat y votáis a quién echar. El más votado sale y se descubre su rol. Si hay empate, no sale nadie.',
     'Si cae el cazador, se lleva a alguien con él. Gana el pueblo si caen todos los lobos; ganan los lobos si llegan a ser tantos como el resto.',
-    'Hay 3 chats en «Chats de la partida»: el del pueblo lo leen todos (lobos incluidos), el de los lobos solo la manada y el de los muertos solo quien ha caído. Los muertos ya no escriben en el del pueblo.',
+    'En la pestaña Lobo hay 3 chats: el del pueblo lo leen todos (lobos incluidos), el de los lobos solo la manada y el de los muertos solo quien ha caído. Los muertos ya no escriben en el del pueblo.',
     'Al acabar, todos los del bando perdedor suben +1 en Motivos. Los muertos ya no votan, pero pueden mirar.']],
   invertido: ['🔄 Día invertido', 'Sorpresa total', [
     'Algunos días de preguntas, sin avisar, el reparto se da la vuelta.',
@@ -2468,20 +2489,22 @@ function updateEvBadge() {
   const b = $('#eBadge'); if (!store) { b.hidden = true; return; }
   const cwk = lastClosedWeek();
   let n = (cwk && amChampion(cwk) && !state.arcadePrize[cwk] && Date.now() - arcadeClose(cwk) < 7 * DAY ? 1 : 0) + myCards().length + (amJoker() && phase() === 'abierta' && !state.jokerActs[`${today()}_${store.voter}`] ? 1 : 0);
-  const lg = currentLobo(), lcn = lg ? lcUnread(loboState(lg)) : 0; if (lcn) n++;
-  { const t = $('#lcToggle'); t.hidden = !lg; t.classList.toggle('new', !!lcn); }
+  // pestaña del lobo: aparece con la partida; el número suma mensajes sin leer y si te falta actuar
+  const lg = currentLobo(), nv = $('#navLobo'), lb = $('#wBadge'), show = !!lcGame(); nv.hidden = !show; $('#nav').classList.toggle('five', show);
+  let ln = lg ? lcUnread(loboState(lg)) : 0; { const t = $('#lcToggle'); t.hidden = !lg; t.classList.toggle('new', !!ln); }
   if (lg) { const st = loboState(lg), i = st.idxOf(store.voter), P = st.players[i], ph = st.cur;
     if (P && P.alive && ph) { const has = k => st.acts.some(a => a.kind === k && a.round === ph.k && P.uids.includes(a.uid));
-      if (ph.kind === 'd' ? !has('vote') : (P.role === 'lobo' && !has('kill')) || (P.role === 'vidente' && !has('see'))) n++; } }
+      if (ph.kind === 'd' ? !has('vote') : (P.role === 'lobo' && !has('kill')) || (P.role === 'vidente' && !has('see'))) ln++; } }
+  lb.hidden = !ln; lb.textContent = ln > 99 ? '99+' : ln;
   b.hidden = !n; b.textContent = n;
 }
 function render() {
   if (!store) return;
   if ($('#mdk') && !$('#mdk').hidden) mdkRender();
-  if ($('#lchat')) lcPaint();
   if (view === 'hoy') $('#view-hoy').innerHTML = renderHoy();
   else if (view === 'listas') $('#view-listas').innerHTML = renderListas();
   else if (view === 'eventos') $('#view-eventos').innerHTML = renderEventos();
+  else if (view === 'lobo') renderLobo();
   else renderChat();
   { const lg = currentLobo() || lastLobo(); if (lg && !state.lobo[lg].endedAt) loboAnnounce(loboState(lg)); }
   bombAnnounce();
@@ -3751,9 +3774,9 @@ document.querySelectorAll('#nav [data-view]').forEach(b => b.addEventListener('c
     if (sx === null || !store) return;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 700) return;
-    const i = VIEWS.indexOf(view);
-    if (dx < 0 && i < VIEWS.length - 1) setView(VIEWS[i + 1], 'left');
-    else if (dx > 0 && i > 0) setView(VIEWS[i - 1], 'right');
+    const VS = VIEWS.filter(v => v !== 'lobo' || lcGame()), i = VS.indexOf(view);
+    if (dx < 0 && i < VS.length - 1) setView(VS[i + 1], 'left');
+    else if (dx > 0 && i > 0) setView(VS[i - 1], 'right');
   }, { passive: true });
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
