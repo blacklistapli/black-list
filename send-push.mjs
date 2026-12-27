@@ -78,18 +78,22 @@ const GAME_IDS = ['reflejos', 'crono', 'machaca', 'memoria', 'diana'];
 const GAME_IDS2 = [...GAME_IDS, 'mayoria'], GAMES2_FROM = '2026-12-10';
 // Desde el 11/12/2026: entra «Locura», no se repite ninguno de los 2 últimos juegos y el hueco entre días de minijuego varía de 2 a 5 días
 const GAME_IDS3 = [...GAME_IDS2, 'locura'], GAMES3_FROM = '2026-12-11';
+// Desde el 29/12/2026: 8 juegos más y no se repite ninguno de los 10 últimos (cuentan también los lanzados a mano por el máster)
+const GAME_IDS4 = [...GAME_IDS3, 'autopista', 'fruta', 'golf', 'canasta', 'ritmo', 'oscuras', 'invasion', 'lince'], GAMES4_FROM = '2026-12-29', NOREP = 10;
 const GAP3 = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5];   // 2 días 20 %, 3 días 30 %, 4 días 30 %, 5 días 20 %
-const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana', mayoria: '🐑 La mayoría', locura: '⚡ Locura' };
+const GAME_NAMES = { reflejos: '⚡ Reflejos', crono: '⏱️ Para en 10 s', machaca: '👆 Machaca botones', memoria: '🧠 Memoria', diana: '🎯 Diana', mayoria: '🐑 La mayoría', locura: '⚡ Locura', autopista: '🚗 Autopista', fruta: '🍉 Fruta al vuelo', golf: '⛳ Minigolf', canasta: '🏀 Canasta', ritmo: '🎵 Al compás', oscuras: '🔦 A oscuras', invasion: '👾 Invasión', lince: '👀 Ojo de lince' };
 function hash(s) { let h = 2166136261 >>> 0; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h; }
 const addDays = (ds, n) => { const d = new Date(ds + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 function baseGame(g, day) {
   if (day < EPOCH) return null;
+  const forced = Object.entries((GS[g] || {}).evDay || {}).filter(([d, o]) => d < day && String(o).startsWith('game:')).map(([d, o]) => [d, o.slice(5).split('+')[0]]).sort((a, b) => a[0] < b[0] ? -1 : 1);
   let d = addDays(EPOCH, 1 + hash(g + '|g0') % 3), k = 0, prev = -1, recent = [];
   while (d <= day) {
     let id;
-    if (d >= GAMES3_FROM) { const L = GAME_IDS3; let idx = hash(g + '|game|' + d) % L.length; while (recent.includes(L[idx])) idx = (idx + 1) % L.length; id = L[idx]; }
+    if (d >= GAMES4_FROM) { const past = forced.filter(x => x[0] < d).map(x => x[1]), used = [...recent.slice(0, NOREP), ...past.slice(-3)], L = GAME_IDS4; let idx = hash(g + '|game4|' + d) % L.length; while (used.includes(L[idx])) idx = (idx + 1) % L.length; id = L[idx]; }
+    else if (d >= GAMES3_FROM) { const L = GAME_IDS3; let idx = hash(g + '|game|' + d) % L.length; while (recent.slice(0, 2).includes(L[idx])) idx = (idx + 1) % L.length; id = L[idx]; }
     else { const L = d >= GAMES2_FROM ? GAME_IDS2 : GAME_IDS; let idx = hash(g + '|game|' + d) % L.length; if (idx === prev) idx = (idx + 1) % L.length; prev = idx; id = L[idx]; }
-    recent = [id, ...recent].slice(0, 2);
+    recent = [id, ...recent].slice(0, NOREP);
     if (d === day) return id;
     k++; d = addDays(d, d >= GAMES3_FROM ? GAP3[hash(g + '|gap3|' + k) % 10] : 3 + hash(g + '|gap|' + k) % 2);
   }
@@ -222,6 +226,10 @@ if (modes.has('chat')) {
     const msgs = (await db.collection(`groups/${g}/messages`).where('at', '>=', since).get()).docs.map(d => d.data());
     if (!msgs.length) continue;
     const members = Object.fromEntries((await db.collection(`groups/${g}/members`).get()).docs.map(d => [d.id, d.data()]));
+    // Joker actual (para @joker): el más reciente que esté en curso
+    const nowJ = Date.now();
+    const joker = (await db.collection(`groups/${g}/jokers`).get()).docs.map(d => d.data())
+      .filter(j => (j.from || 0) <= nowJ && !j.endedAt && !(j.until && nowJ >= j.until)).sort((a, b) => b.from - a.from)[0] || null;
     for (const s of subs.filter(x => x.group === g)) {
       const me = members[s.uid] || {};
       const from = Math.max(s.chatNotifiedAt || 0, me.chatReadAt || 0, since);
@@ -231,7 +239,8 @@ if (modes.has('chat')) {
       const mentions = t => {
         const low = (t || '').toLowerCase();
         const hit = w => { let i = low.indexOf('@' + w); while (i >= 0) { const c = low.charAt(i + 1 + w.length); if (!c || !/[\p{L}\p{N}]/u.test(c)) return true; i = low.indexOf('@' + w, i + 1); } return false; };
-        return (myName && hit(myName)) || hit('todos') || hit('all');
+        const isJoker = joker && ((joker.uids || []).includes(s.uid) || (joker.name || '').trim().toLowerCase() === myName);
+        return (myName && hit(myName)) || hit('todos') || hit('all') || (isJoker && hit('joker'));
       };
       // una respuesta a un mensaje tuyo cuenta como mención
       const ment = fresh.filter(x => (typeof x.text === 'string' && mentions(x.text)) || (x.replyTo && x.replyTo.byUid === s.uid));
@@ -360,6 +369,21 @@ async function lobo(g) {
     if (mins >= 8 * 60 && mins < 8 * 60 + 30 && Date.now() - v.from > 3600e3) msg = ['lobo_dia', '🐺 Amanece en el pueblo', 'Mira quién ha caído esta noche y vota a quién echar antes de las 20:00.'];
     if (mins >= 20 * 60 && mins < 20 * 60 + 40) msg = ['lobo_noche', '🐺 Cae la noche', 'Los lobos salen de caza… Si tienes un papel nocturno, entra en Eventos.'];
     if (msg && await claim(`${msg[0]}_${g}`)) await Promise.all(subs.filter(s => s.group === g && uids.includes(s.uid)).map(s => send(s, { title: msg[1], body: msg[2], url: './#eventos' }, 4 * 3600)));
+  }
+  // mensajes nuevos en los chats de la partida: aviso neutro (no dice la sala, para no delatar a nadie), como mucho 1 por hora y nunca de 0:00 a 8:00
+  if (open.length && now.secs >= H(8)) {
+    const ids = open.map(d => d.id), t0 = Date.now() - 12 * 3600e3;
+    const ms = (await db.collection(`groups/${g}/loboChat`).where('at', '>=', t0).get()).docs.map(d => d.data()).filter(m => ids.includes(m.gameId) && Array.isArray(m.to));
+    if (ms.length) {
+      const mem = Object.fromEntries((await db.collection(`groups/${g}/members`).get()).docs.map(d => [d.id, d.data()]));
+      for (const s of subs.filter(x => x.group === g)) {
+        if (Date.now() - (s.loboNotifiedAt || 0) < 3600e3) continue;
+        const from = Math.max(s.loboNotifiedAt || 0, (mem[s.uid] || {}).loboReadAt || 0);
+        const n = ms.filter(m => m.at > from && m.byUid !== s.uid && m.to.includes(s.uid)).length; if (!n) continue;
+        await send(s, { title: '🐺 Lobo y pueblo', body: `${n} mensaje${n === 1 ? '' : 's'} sin leer en los chats de la partida.`, url: './#eventos' }, 3600);
+        await s.ref.update({ loboNotifiedAt: Date.now() });
+      }
+    }
   }
   // al azar (si el máster lo ha activado): una partida cada 2-3 semanas, entre las 12 y las 19
   const gref = db.doc(`groups/${g}`), gd = (await gref.get()).data() || {};
