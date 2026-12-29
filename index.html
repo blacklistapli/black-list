@@ -727,10 +727,12 @@ function pickQuestions(date, group, daysAll = state.days) {
   return fresh.slice(0, 3);
 }
 
+// Colecciones que ya han llegado del servidor. Cada una llega por su cuenta: la partida del lobo no se calcula hasta tener también las jugadas
+const loaded = new Set();
 class LocalStore {
   constructor() { this.key = 'lb_demo_data'; this.cb = () => {}; this.voter = me.id; }
   async init(cb) {
-    this.cb = cb; state = Object.assign(empty(), ls.get(this.key, {}));
+    this.cb = cb; state = Object.assign(empty(), ls.get(this.key, {})); ['lobo', 'loboActs', 'messages'].forEach(c => loaded.add(c));
     if (!Object.keys(state.people).length && !ls.get('lb_demo_seeded')) {
       ['Ane', 'Jon', 'Miren', 'Iker', 'Leire', 'Unai'].forEach(n => { state.people[uid()] = { name: n, at: Date.now() }; });
       ls.set('lb_demo_seeded', true); this.save();
@@ -793,11 +795,11 @@ class FireStore {
     fs.onSnapshot(fs.doc(this.db, 'groups', this.g), snap => { state.settings = snap.data() || {}; fire('settings'); });
     // Chat: últimos 300 mensajes, sin bloquear el resto de la app si falla
     fs.onSnapshot(fs.query(fs.collection(this.db, 'groups', this.g, 'messages'), fs.orderBy('at', 'desc'), fs.limit(300)), snap => {
-      const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; chatError = ''; if (!first) cb();
+      const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state.messages = o; loaded.add('messages'); chatError = ''; if (!first) cb();
     }, err => { console.error('messages', err); chatError = err.code || 'error'; if (!first) cb(); });
     for (const coll of ['approvals', 'cards', 'scores', 'jokers', 'jokerActs', 'accusations', 'absent', 'msgReacts', 'arcade', 'arcadePrize', 'murdoku', 'lobo', 'loboActs', 'loboChat']) {
       fs.onSnapshot(fs.collection(this.db, 'groups', this.g, coll), snap => {
-        const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; if (!first) cb();
+        const o = {}; snap.forEach(d => { o[d.id] = d.data(); }); state[coll] = o; loaded.add(coll); if (!first) cb();
       }, err => console.error(coll, err));
     }
     fs.onSnapshot(fs.collection(this.db, 'groups', this.g, 'gavels'), snap => {
@@ -1926,7 +1928,7 @@ function loboPhases(G, until) {
   return out;
 }
 // Solo partidas completas (un documento a medias no puede tumbar la app)
-const loboGames = () => Object.entries(state.lobo).filter(([, G]) => G && G.from && Array.isArray(G.players) && G.players.length);
+const loboGames = () => !loaded.has('lobo') || !loaded.has('loboActs') ? [] : Object.entries(state.lobo).filter(([, G]) => G && G.from && Array.isArray(G.players) && G.players.length);
 const loboActive = () => loboGames().some(([id, G]) => !G.endedAt && !loboState(id).winner);
 const currentLobo = () => { const e = loboGames().filter(([id, G]) => !G.endedAt).sort((a, b) => b[1].from - a[1].from)[0];
   return e && !loboState(e[0]).winner ? e[0] : null; };
@@ -1986,21 +1988,22 @@ const HOW = { lobos: 'devorado por los lobos', veneno: 'envenenado por la bruja'
 const phaseName = ph => ph ? `${ph.kind === 'n' ? '🌙 Noche' : '☀️ Día'} ${ph.k}` : '';
 const roleTxt = r => ROLES[r] ? `${ROLES[r][0]} ${ROLES[r][1]}` : r;
 // Anuncia en el chat lo que ha pasado (id fijo: solo se escribe una vez, lo haga quien lo haga)
+// Si el aviso guardado no coincide con lo que pasó de verdad, el máster lo corrige
+const annDone = new Set();
 function loboAnnounce(st) {
+  if (!loaded.has('messages')) return;
+  const post = (id, text, at) => { const m = state.messages[id]; if (annDone.has(id) || (m && (m.text === text || !isMaster()))) return; annDone.add(id);
+    store.put('messages', id, { text, by: 'BLACK LIST', byUid: store.voter, at }).catch(() => {}); };
   for (const L of st.log) {
-    const id = `lobo_${st.gid}_${L.ph.kind}${L.ph.k}`; if (state.messages[id]) continue;
     const d = L.deaths.map(x => `${st.players[x.i].name} (${roleTxt(st.players[x.i].role)}), ${HOW[x.how]}`).join('; ');
     const text = L.ph.kind === 'n'
       ? (d ? `🐺 Amanece. Esta noche ha caído: ${d}.` : `🐺 Amanece y… ¡no ha muerto nadie esta noche!`) + ' Votad hasta las 20:00 a quién echáis del pueblo.'
       : (d ? `🐺 El pueblo ha decidido: ${d}.` : L.tie ? '🐺 Empate en la votación: hoy no se echa a nadie.' : '🐺 Nadie ha votado: hoy no se echa a nadie.') + ' Cae la noche…';
-    store.put('messages', id, { text: '@todos ' + text, by: 'BLACK LIST', byUid: store.voter, at: L.ph.end }).catch(() => {});
+    post(`lobo_${st.gid}_${L.ph.kind}${L.ph.k}`, '@todos ' + text, L.ph.end);
   }
   if (st.winner) {
-    const id = `lobo_${st.gid}_fin`;
-    if (!state.messages[id]) {
-      const wolves = st.players.filter(p => p.role === 'lobo').map(p => p.name).join(', ');
-      store.put('messages', id, { text: `@todos 🐺 ¡Fin de Lobo y pueblo! Ganan ${st.winner === 'lobos' ? 'los LOBOS' : 'el PUEBLO'}. Los lobos eran: ${wolves}. El bando perdedor sube +1 en Motivos.`, by: 'BLACK LIST', byUid: store.voter, at: st.endAt }).catch(() => {});
-    }
+    const wolves = st.players.filter(p => p.role === 'lobo').map(p => p.name).join(', ');
+    post(`lobo_${st.gid}_fin`, `@todos 🐺 ¡Fin de Lobo y pueblo! Ganan ${st.winner === 'lobos' ? 'los LOBOS' : 'el PUEBLO'}. Los lobos eran: ${wolves}. El bando perdedor sube +1 en Motivos.`, st.endAt);
     if (!st.G.endedAt) store.patch('lobo', st.gid, { endedAt: st.endAt, winner: st.winner }).catch(() => {});
   }
 }
@@ -2269,7 +2272,7 @@ function lfPlay() {
   if (lfOn() || sniping || !store || document.hidden || document.querySelector('dialog[open]') || !ls.get('lb_tour') || ($('#mdk') && !$('#mdk').hidden)) return false;
   const gid = lastLobo(); if (!gid) return false;
   const st = loboState(gid); if (st.G.winner === 'nadie' || Date.now() - (st.endAt || Date.now()) > 2 * DAY) return false;
-  const key = 'lb_lf_' + gid, seen = ls.get(key, null), total = st.log.length + 1 + (st.winner ? 1 : 0);
+  const key = 'lb_lf2_' + gid, seen = ls.get(key, null), total = st.log.length + 1 + (st.winner ? 1 : 0);
   if (seen != null && seen >= total) return false;
   ls.set(key, total); lfSeq = true;
   (async () => {
@@ -2508,7 +2511,7 @@ function render() {
   else if (view === 'eventos') $('#view-eventos').innerHTML = renderEventos();
   else if (view === 'lobo') renderLobo();
   else renderChat();
-  { const lg = currentLobo() || lastLobo(); if (lg && !state.lobo[lg].endedAt) loboAnnounce(loboState(lg)); }
+  { const lg = lcGame(); if (lg && state.lobo[lg].winner !== 'nadie') loboAnnounce(loboState(lg)); }
   bombAnnounce();
   updateBadge(); updateChatBadge(); updateEvBadge(); cenaSync();
   if ($('#dlgHist').open && openHist) showHist(openHist);
